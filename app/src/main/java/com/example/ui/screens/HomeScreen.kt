@@ -24,12 +24,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Quiz
 import androidx.compose.material.icons.filled.School
+import androidx.compose.material.icons.filled.TrackChanges
 import androidx.compose.material.icons.filled.Whatshot
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -192,7 +195,12 @@ fun HomeScreen(
                             .testTag("home_streak_badge")
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(text = "🔥", fontSize = 15.sp)
+                            Icon(
+                                imageVector = Icons.Default.LocalFireDepartment,
+                                contentDescription = "Streak",
+                                tint = SageGold,
+                                modifier = Modifier.size(16.dp)
+                            )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = "$streakDays Day Streak",
@@ -241,7 +249,12 @@ fun HomeScreen(
                                         ),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Text(text = "🎓", fontSize = 22.sp)
+                                    Icon(
+                                        imageVector = Icons.Default.School,
+                                        contentDescription = "Academic Profile",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(22.dp)
+                                    )
                                 }
                                 Column {
                                     Text(
@@ -289,7 +302,12 @@ fun HomeScreen(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(text = "🎓", fontSize = 16.sp)
+                                Icon(
+                                    imageVector = Icons.Default.School,
+                                    contentDescription = "Academic Profile",
+                                    tint = SagePrimaryLight,
+                                    modifier = Modifier.size(18.dp)
+                                )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Column {
                                     Text(
@@ -427,7 +445,12 @@ fun HomeScreen(
                                     ),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text(text = "🎯", fontSize = 22.sp)
+                                Icon(
+                                    imageVector = Icons.Default.TrackChanges,
+                                    contentDescription = "Focus Mode",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(22.dp)
+                                )
                             }
                             Column {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -506,7 +529,12 @@ fun HomeScreen(
                                     ),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text(text = "⚡", fontSize = 22.sp)
+                                Icon(
+                                    imageVector = Icons.Default.Bolt,
+                                    contentDescription = "Study Tools",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(22.dp)
+                                )
                             }
                             Column {
                                 Text(

@@ -34,6 +34,9 @@ class PreferencesManager(context: Context) {
         private const val KEY_ACADEMIC_SEMESTER = "academic_semester"
         private const val KEY_ACADEMIC_UPDATED_AT = "academic_updated_at"
         private const val KEY_PYQS_ATTEMPTED = "pyqs_attempted_count"
+        private const val KEY_DISMISSED_UPDATE_VERSION_CODE = "dismissed_update_version_code"
+        private const val KEY_DISMISSED_UPDATE_TIMESTAMP_MS = "dismissed_update_timestamp_ms"
+        const val OPTIONAL_UPDATE_SNOOZE_MS = 24L * 60L * 60L * 1000L
     }
 
     init {
@@ -227,5 +230,39 @@ class PreferencesManager(context: Context) {
             }
         }
         prefs.edit().putString(KEY_LAST_ACTIVE_DATE, today).apply()
+    }
+
+    // --- IN-APP UPDATE SNOOZE STATE ---
+    var dismissedUpdateVersionCode: Int
+        get() = prefs.getInt(KEY_DISMISSED_UPDATE_VERSION_CODE, -1)
+        set(value) = prefs.edit().putInt(KEY_DISMISSED_UPDATE_VERSION_CODE, value).apply()
+
+    var dismissedUpdateTimestampMs: Long
+        get() = prefs.getLong(KEY_DISMISSED_UPDATE_TIMESTAMP_MS, 0L)
+        set(value) = prefs.edit().putLong(KEY_DISMISSED_UPDATE_TIMESTAMP_MS, value).apply()
+
+    fun recordOptionalUpdateDismissed(versionCode: Int, nowMs: Long = System.currentTimeMillis()) {
+        prefs.edit()
+            .putInt(KEY_DISMISSED_UPDATE_VERSION_CODE, versionCode)
+            .putLong(KEY_DISMISSED_UPDATE_TIMESTAMP_MS, nowMs)
+            .apply()
+    }
+
+    fun clearOptionalUpdateDismissal() {
+        prefs.edit()
+            .remove(KEY_DISMISSED_UPDATE_VERSION_CODE)
+            .remove(KEY_DISMISSED_UPDATE_TIMESTAMP_MS)
+            .apply()
+    }
+
+    fun isOptionalUpdateSnoozed(
+        versionCode: Int,
+        nowMs: Long = System.currentTimeMillis(),
+        cooldownMs: Long = OPTIONAL_UPDATE_SNOOZE_MS
+    ): Boolean {
+        if (dismissedUpdateVersionCode != versionCode) return false
+        val dismissedAt = dismissedUpdateTimestampMs
+        if (dismissedAt <= 0L) return false
+        return (nowMs - dismissedAt) in 0 until cooldownMs
     }
 }

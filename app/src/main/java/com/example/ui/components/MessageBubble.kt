@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.widget.Toast
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -22,7 +24,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ErrorOutline
@@ -43,16 +44,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.data.local.MessageEntity
 import com.example.ui.theme.SageAccent
 import com.example.ui.theme.SageAiBubble
@@ -119,13 +125,18 @@ fun MessageBubble(
         }
 
         Column(
-            modifier = Modifier.widthIn(max = if (isEditing) 340.dp else 300.dp),
+            modifier = if (isUser) {
+                Modifier.widthIn(max = if (isEditing) 340.dp else 300.dp)
+            } else {
+                Modifier.weight(1f)
+            },
             horizontalAlignment = if (isUser) Alignment.End else Alignment.Start
         ) {
             if (message.status == "FAILED") {
                 // Error card with retry button
                 Box(
                     modifier = Modifier
+                        .let { if (!isUser) it.fillMaxWidth() else it }
                         .clip(RoundedCornerShape(16.dp))
                         .background(SageAiBubble)
                         .border(1.dp, SageError.copy(alpha = 0.6f), RoundedCornerShape(16.dp))
@@ -312,6 +323,7 @@ fun MessageBubble(
 
                 Box(
                     modifier = Modifier
+                        .let { if (!isUser) it.fillMaxWidth() else it }
                         .clip(shape)
                         .background(if (isUser) SageUserBubble else SageAiBubble)
                         .border(
@@ -476,33 +488,47 @@ fun MessageBubble(
 }
 
 @Composable
-fun SageAvatar() {
+fun SageBrandAvatar(
+    size: Dp = 32.dp,
+    modifier: Modifier = Modifier
+) {
     Box(
-        modifier = Modifier
-            .size(32.dp)
+        modifier = modifier
+            .size(size)
             .clip(CircleShape)
-            .background(
-                Brush.linearGradient(listOf(SagePrimaryStart, SagePrimary, SageAccent))
-            )
             .border(
-                1.dp,
-                Brush.linearGradient(
+                width = if (size >= 48.dp) 1.5.dp else 1.dp,
+                brush = Brush.linearGradient(
                     listOf(
-                        Color.White.copy(alpha = 0.45f),
-                        SagePrimaryLight.copy(alpha = 0.6f)
+                        SagePrimaryLight.copy(alpha = 0.75f),
+                        SageGold.copy(alpha = 0.65f)
                     )
                 ),
-                CircleShape
-            ),
+                shape = CircleShape
+            )
+            .testTag("sage_brand_avatar"),
         contentAlignment = Alignment.Center
     ) {
-        Icon(
-            imageVector = Icons.Default.AutoAwesome,
+        Image(
+            painter = painterResource(id = R.drawable.ic_launcher_background),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
+        )
+        Image(
+            painter = painterResource(id = R.drawable.ic_launcher_foreground),
             contentDescription = "Sage AI",
-            tint = Color.White,
-            modifier = Modifier.size(16.dp)
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .fillMaxSize()
+                .scale(1.48f)
         )
     }
+}
+
+@Composable
+fun SageAvatar() {
+    SageBrandAvatar(size = 32.dp)
 }
 
 @Composable

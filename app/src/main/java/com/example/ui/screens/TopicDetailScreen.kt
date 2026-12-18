@@ -34,6 +34,7 @@ import com.example.ui.components.GlassCard
 import com.example.ui.components.GlassLevel
 import com.example.ui.theme.*
 
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 
@@ -63,12 +64,19 @@ fun TopicDetailScreen(
     onRevise: (() -> Unit)? = null,
     onScanAndSolve: (() -> Unit)? = null,
     topicAttachments: List<com.example.data.attachments.StudyAttachmentEntity> = emptyList(),
+    attachmentError: String? = null,
+    attachmentErrors: Map<String, String> = emptyMap(),
+    onDismissAttachmentError: () -> Unit = {},
     onAddAttachments: ((List<android.net.Uri>) -> Unit)? = null,
     onRemoveAttachment: ((String) -> Unit)? = null,
     onRetryAttachment: ((String) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+
+    BackHandler {
+        onBack()
+    }
 
     val docPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenMultipleDocuments()
@@ -301,6 +309,11 @@ fun TopicDetailScreen(
                             }
                         }
 
+                        com.example.ui.components.AttachmentErrorBanner(
+                            errorMessage = attachmentError,
+                            onDismiss = onDismissAttachmentError
+                        )
+
                         if (topicAttachments.isEmpty()) {
                             Text(
                                 text = "No custom notes or slides attached yet. Attach PDFs, DOCX, or PPTX to ground AI learning sessions directly on your study material.",
@@ -318,46 +331,89 @@ fun TopicDetailScreen(
                                         att.mimeType.contains("presentation") || att.mimeType.contains("pptx") -> "PPTX" to Color(0xFFE65100)
                                         else -> "TXT" to Color(0xFF43A047)
                                     }
+                                    val isFailed = att.uploadStatus.contains("FAILED") || att.processingStatus.contains("FAILED")
+                                    val isReady = !isFailed && (att.uploadStatus == "ATTACHED" || att.processingStatus == "COMPLETED")
+                                    val isLocalReady = isReady && att.syncStatus == com.example.data.attachments.StudyAttachmentRepository.SYNC_STATUS_LOCAL_READY
+                                    val itemError = attachmentErrors[att.attachmentId]
 
-                                    Row(
+                                    Column(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .clip(RoundedCornerShape(10.dp))
-                                            .background(SageGlassL1)
-                                            .border(1.dp, SageGlassBorder, RoundedCornerShape(10.dp))
+                                            .background(SageRaisedSurface)
+                                            .border(
+                                                1.dp,
+                                                if (isFailed) SageError.copy(alpha = 0.65f) else SageCardBorder,
+                                                RoundedCornerShape(10.dp)
+                                            )
                                             .padding(10.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
                                         Row(
+                                            modifier = Modifier.fillMaxWidth(),
                                             verticalAlignment = Alignment.CenterVertically,
-                                            modifier = Modifier.weight(1f)
+                                            horizontalArrangement = Arrangement.SpaceBetween
                                         ) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .clip(RoundedCornerShape(6.dp))
-                                                    .background(badgeColor.copy(alpha = 0.2f))
-                                                    .border(1.dp, badgeColor, RoundedCornerShape(6.dp))
-                                                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                modifier = Modifier.weight(1f)
                                             ) {
-                                                Text(text = badgeText, color = badgeColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                                Box(
+                                                    modifier = Modifier
+                                                        .clip(RoundedCornerShape(6.dp))
+                                                        .background(badgeColor.copy(alpha = 0.2f))
+                                                        .border(1.dp, badgeColor, RoundedCornerShape(6.dp))
+                                                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                                                ) {
+                                                    Text(text = badgeText, color = badgeColor, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                                }
+                                                Spacer(modifier = Modifier.width(8.dp))
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Text(
+                                                        text = att.originalFileName,
+                                                        color = SageTextPrimary,
+                                                        fontSize = 13.sp,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        maxLines = 1,
+                                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                                    )
+                                                    val statusText = when {
+                                                        isFailed -> "Failed"
+                                                        isLocalReady -> "Local Ready • Grounded for AI"
+                                                        isReady -> "Cloud Synced • Grounded for AI"
+                                                        else -> "Processing…"
+                                                    }
+                                                    Text(
+                                                        text = statusText,
+                                                        color = when {
+                                                            isFailed -> SageError
+                                                            isReady -> SageSuccess
+                                                            else -> SagePrimaryLight
+                                                        },
+                                                        fontSize = 10.sp
+                                                    )
+                                                }
                                             }
-                                            Spacer(modifier = Modifier.width(8.dp))
-                                            Column {
-                                                Text(text = att.originalFileName, color = SageTextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                                                Text(text = if (att.uploadStatus == "ATTACHED" || att.processingStatus == "COMPLETED") "Grounded for AI" else att.uploadStatus, color = SageTextMuted, fontSize = 10.sp)
+
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                if (isFailed) {
+                                                    IconButton(onClick = { onRetryAttachment?.invoke(att.attachmentId) }, modifier = Modifier.size(32.dp)) {
+                                                        Icon(Icons.Default.Refresh, contentDescription = "Retry", tint = SageGold, modifier = Modifier.size(16.dp))
+                                                    }
+                                                }
+                                                IconButton(onClick = { onRemoveAttachment?.invoke(att.attachmentId) }, modifier = Modifier.size(32.dp)) {
+                                                    Icon(Icons.Default.Close, contentDescription = "Remove", tint = SageTextMuted, modifier = Modifier.size(16.dp))
+                                                }
                                             }
                                         }
 
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            if (att.uploadStatus.contains("FAILED")) {
-                                                IconButton(onClick = { onRetryAttachment?.invoke(att.attachmentId) }, modifier = Modifier.size(28.dp)) {
-                                                    Icon(Icons.Default.Refresh, contentDescription = "Retry", tint = SageGold, modifier = Modifier.size(16.dp))
-                                                }
-                                            }
-                                            IconButton(onClick = { onRemoveAttachment?.invoke(att.attachmentId) }, modifier = Modifier.size(28.dp)) {
-                                                Icon(Icons.Default.Close, contentDescription = "Remove", tint = SageTextMuted, modifier = Modifier.size(16.dp))
-                                            }
+                                        if (isFailed && !itemError.isNullOrBlank()) {
+                                            Text(
+                                                text = itemError,
+                                                color = SageError,
+                                                fontSize = 11.sp,
+                                                lineHeight = 15.sp
+                                            )
                                         }
                                     }
                                 }
@@ -528,8 +584,9 @@ fun TopicDetailScreen(
 
                     if (onOpenFocusMode != null) {
                         GlassButton(
-                            text = "🎯 Start Focus Session on This Topic",
+                            text = "Start Focus Session on This Topic",
                             onClick = onOpenFocusMode,
+                            icon = Icons.Default.TrackChanges,
                             variant = GlassButtonVariant.Secondary,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -563,7 +620,7 @@ fun TopicDetailScreen(
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = if (status == TopicStatus.COMPLETED) "Completed ✓ (Tap to Undo)" else "Mark Topic as Complete",
+                                text = if (status == TopicStatus.COMPLETED) "Completed (Tap to Undo)" else "Mark Topic as Complete",
                                 color = if (status == TopicStatus.COMPLETED) SageSuccess else SageTextSecondary,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold

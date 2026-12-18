@@ -22,10 +22,17 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.FactCheck
+import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Quiz
+import androidx.compose.material.icons.filled.Style
 import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material.icons.filled.TrackChanges
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -46,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.mission.DailyMissionEntity
 import com.example.data.mission.MissionTask
+import com.example.data.mission.MissionTaskType
 import com.example.data.studytools.AcademicContext
 import com.example.ui.theme.SageGlassBorder
 import com.example.ui.theme.SageGlassBorderGlow
@@ -117,13 +125,24 @@ fun DailyMissionCard(
                             )
                             .padding(horizontal = 8.dp, vertical = 4.dp)
                     ) {
-                        Text(
-                            text = if (isCompleted) "✓ MISSION COMPLETE" else "⚡ TODAY'S MISSION",
-                            color = if (isCompleted) SageSuccess else SageGold,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = 0.8.sp
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (isCompleted) Icons.Default.Check else Icons.Default.Bolt,
+                                contentDescription = null,
+                                tint = if (isCompleted) SageSuccess else SageGold,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Text(
+                                text = if (isCompleted) "MISSION COMPLETE" else "TODAY'S MISSION",
+                                color = if (isCompleted) SageSuccess else SageGold,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = 0.8.sp
+                            )
+                        }
                     }
                 }
 
@@ -181,7 +200,12 @@ fun DailyMissionCard(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text(text = "🎯", fontSize = 16.sp)
+                        Icon(
+                            imageVector = Icons.Default.TrackChanges,
+                            contentDescription = "Mission goal",
+                            tint = SageGold,
+                            modifier = Modifier.size(16.dp)
+                        )
                         Text(
                             text = mission.goal.ifBlank { "Understand ${mission.topic} and practice active recall." },
                             color = SageTextPrimary,
@@ -275,11 +299,19 @@ fun DailyMissionCard(
 
                                 Column {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text(
-                                            text = task.taskType.icon,
-                                            fontSize = 13.sp
+                                        val taskIcon = when (task.taskType) {
+                                            MissionTaskType.LEARN -> Icons.AutoMirrored.Filled.MenuBook
+                                            MissionTaskType.PRACTICE -> Icons.Default.Style
+                                            MissionTaskType.PYQ -> Icons.Default.Quiz
+                                            MissionTaskType.REVIEW -> Icons.AutoMirrored.Filled.FactCheck
+                                        }
+                                        Icon(
+                                            imageVector = taskIcon,
+                                            contentDescription = task.taskType.label,
+                                            tint = if (isTaskDone) SageTextMuted else SagePrimaryLight,
+                                            modifier = Modifier.size(14.dp)
                                         )
-                                        Spacer(modifier = Modifier.width(5.dp))
+                                        Spacer(modifier = Modifier.width(6.dp))
                                         Text(
                                             text = task.title,
                                             color = if (isTaskDone) SageTextMuted else SageTextPrimary,
@@ -410,7 +442,12 @@ fun DailyMissionCard(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Text(text = "🎉", fontSize = 24.sp)
+                        Icon(
+                            imageVector = Icons.Default.CheckCircle,
+                            contentDescription = "Mission completed",
+                            tint = SageSuccess,
+                            modifier = Modifier.size(24.dp)
+                        )
                         Column {
                             Text(
                                 text = "${mission.estimatedMinutes} minutes completed",

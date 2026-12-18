@@ -2,6 +2,7 @@ package com.example.ui.studytools
 
 import android.content.Context
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -104,6 +105,11 @@ fun StudyToolsScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+
+    BackHandler {
+        onBack()
+    }
+
     val uiState by viewModel.uiState.collectAsState()
     val selectedTool by viewModel.selectedTool.collectAsState()
     val isOnline by viewModel.isOnline.collectAsState()
@@ -430,7 +436,21 @@ fun StudyToolsScreen(
                                                 verticalAlignment = Alignment.CenterVertically,
                                                 horizontalArrangement = Arrangement.spacedBy(12.dp)
                                             ) {
-                                                Text(text = tool.icon, fontSize = 24.sp)
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(40.dp)
+                                                        .clip(RoundedCornerShape(10.dp))
+                                                        .background(SagePrimaryStart.copy(alpha = 0.2f))
+                                                        .border(1.dp, SagePrimaryLight.copy(alpha = 0.35f), RoundedCornerShape(10.dp)),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Icon(
+                                                        imageVector = tool.vectorIcon(),
+                                                        contentDescription = tool.title,
+                                                        tint = SagePrimaryLight,
+                                                        modifier = Modifier.size(20.dp)
+                                                    )
+                                                }
                                                 Column {
                                                     Text(
                                                         text = tool.title,
@@ -644,14 +664,10 @@ fun StudyToolsScreen(
                                 verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 items(savedTools) { item ->
-                                    val icon = when (item.type) {
-                                        StudyToolType.GENERATE_NOTES.id -> "📝"
-                                        StudyToolType.FLASHCARDS.id -> "🗂"
-                                        StudyToolType.MIND_MAP.id -> "🧠"
-                                        StudyToolType.REVISION_SHEET.id -> "📄"
-                                        StudyToolType.FORMULA_SHEET.id -> "🧮"
-                                        else -> "📷"
-                                    }
+                                    val toolIcon = StudyToolType.values()
+                                        .find { it.id == item.type }
+                                        ?.vectorIcon()
+                                        ?: Icons.Default.PhotoCamera
                                     val dateStr = SimpleDateFormat("MMM dd, hh:mm a", Locale.getDefault()).format(Date(item.updatedAt))
 
                                     GlassCard(
@@ -671,7 +687,21 @@ fun StudyToolsScreen(
                                                 verticalAlignment = Alignment.CenterVertically,
                                                 horizontalArrangement = Arrangement.spacedBy(12.dp)
                                             ) {
-                                                Text(text = icon, fontSize = 24.sp)
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(38.dp)
+                                                        .clip(RoundedCornerShape(10.dp))
+                                                        .background(SagePrimaryStart.copy(alpha = 0.2f))
+                                                        .border(1.dp, SagePrimaryLight.copy(alpha = 0.3f), RoundedCornerShape(10.dp)),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Icon(
+                                                        imageVector = toolIcon,
+                                                        contentDescription = item.title,
+                                                        tint = SagePrimaryLight,
+                                                        modifier = Modifier.size(20.dp)
+                                                    )
+                                                }
                                                 Column {
                                                     Text(
                                                         text = item.title,

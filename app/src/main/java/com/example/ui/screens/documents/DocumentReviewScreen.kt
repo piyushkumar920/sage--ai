@@ -2,6 +2,7 @@ package com.example.ui.screens.documents
 
 import android.net.Uri
 import android.util.Base64
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -63,6 +64,15 @@ fun DocumentReviewScreen(
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     var currentStep by remember { mutableStateOf(DocumentReviewStep.UPLOAD) }
+
+    BackHandler {
+        if (currentStep == DocumentReviewStep.UPLOAD) {
+            onBack()
+        } else {
+            currentStep = DocumentReviewStep.UPLOAD
+        }
+    }
+
     var selectedFileName by remember { mutableStateOf<String?>(null) }
     var selectedFileUri by remember { mutableStateOf<Uri?>(null) }
     var selectedMimeType by remember { mutableStateOf("application/pdf") }

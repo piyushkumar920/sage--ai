@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -97,6 +98,11 @@ fun ChatRoadmapScreen(
     modifier: Modifier = Modifier
 ) {
     val roadmap = activeRoadmapDetail
+
+    BackHandler {
+        onBackToChat()
+    }
+
     val roadmapTitle = roadmap?.title ?: "Full Stack Web Development"
     val roadmapId = roadmap?.id ?: "fullstack"
     val roadmapIcon = roadmap?.icon ?: "🌐"

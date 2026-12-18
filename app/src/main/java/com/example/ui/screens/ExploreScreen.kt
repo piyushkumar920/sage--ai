@@ -28,7 +28,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.School
@@ -294,7 +296,12 @@ fun ExploreScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                Text(text = "⚡", fontSize = 22.sp)
+                                Icon(
+                                    imageVector = Icons.Default.Bolt,
+                                    contentDescription = "Study Tools",
+                                    tint = SagePrimaryLight,
+                                    modifier = Modifier.size(22.dp)
+                                )
                                 Column {
                                     Text(
                                         text = "Sage Study Tools",
@@ -342,7 +349,12 @@ fun ExploreScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                Text(text = "📂", fontSize = 22.sp)
+                                Icon(
+                                    imageVector = Icons.Default.FolderOpen,
+                                    contentDescription = "Document Intelligence",
+                                    tint = SageGold,
+                                    modifier = Modifier.size(22.dp)
+                                )
                                 Column {
                                     Text(
                                         text = "Document Intelligence & Syllabus Extraction",

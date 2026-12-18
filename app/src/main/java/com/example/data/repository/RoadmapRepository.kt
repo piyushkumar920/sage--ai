@@ -42,9 +42,12 @@ class RoadmapRepository(
     private val context: Context,
     private val dao: SageDao,
     private val preferencesManager: PreferencesManager,
-    private val authRepository: com.example.data.auth.FirebaseAuthRepository = com.example.data.auth.FirebaseAuthRepository(),
+    authRepository: com.example.data.auth.FirebaseAuthRepository? = null,
     private val geminiClient: com.example.data.api.GeminiClient = com.example.data.api.GeminiClient()
 ) {
+    private val authRepository: com.example.data.auth.FirebaseAuthRepository? by lazy {
+        authRepository ?: try { com.example.data.auth.FirebaseAuthRepository() } catch (_: Exception) { null }
+    }
     private val loader = RoadmapLoader(context)
     val curriculumRepository = CurriculumRepository(context)
     private val moshi = com.squareup.moshi.Moshi.Builder()
@@ -99,7 +102,7 @@ class RoadmapRepository(
     }
 
     suspend fun generatePersonalRoadmap(goalPrompt: String): com.example.data.api.GeminiResult<DevRoadmapDetail> = withContext(Dispatchers.IO) {
-        val token = authRepository.getIdToken()
+        val token = authRepository?.getIdToken()
         val res = geminiClient.generateRoadmap(
             goal = goalPrompt,
             idToken = token
@@ -661,15 +664,23 @@ class RoadmapRepository(
         val currentJson = moshi.adapter(DevRoadmapDetail::class.java).toJson(currentDetail)
         val prompt = "Current Roadmap JSON:\n$currentJson\n\nUser Refinement Instruction:\n$instruction\n\nModify or update the roadmap according to the user instruction while keeping the exact JSON structure (id, title, description, icon, categories, nodes with id, title, icon, category, description, resources, children). Return only valid JSON without markdown wrapping."
 
-        val res = geminiClient.generateStudyTool(
-            operation = "roadmap",
-            prompt = prompt
+        val token = authRepository?.getIdToken()
+        val res = geminiClient.generateContent(
+            history = listOf(com.example.data.api.GeminiContent("user", listOf(com.example.data.api.GeminiPart(prompt)))),
+            systemPrompt = "You are Sage Study Assistant. Modify or refine the learning roadmap JSON according to instructions. Output ONLY valid parseable JSON conforming strictly to the original roadmap schema with no markdown fences.",
+            mode = "normal",
+            idToken = token
         )
         when (res) {
             is com.example.data.api.GeminiResult.Success -> {
                 try {
+                    var clean = res.data.trim()
+                    if (clean.startsWith("```json")) clean = clean.removePrefix("```json").trim()
+                    if (clean.startsWith("```")) clean = clean.removePrefix("```").trim()
+                    if (clean.endsWith("```")) clean = clean.removeSuffix("```").trim()
+
                     val adapter = moshi.adapter(DevRoadmapDetail::class.java)
-                    val detail = adapter.fromJson(res.data)
+                    val detail = adapter.fromJson(clean)
                     if (detail != null) {
                         val finalDetail = detail.copy(id = currentDetail.id)
                         updatePersonalRoadmap(finalDetail)

@@ -65,17 +65,29 @@ test('SAGE BACKEND: Route registration verification', async () => {
   assert.ok(res.body.routes.some(r => r.includes('health')), 'Health route must remain registered');
 });
 
-test('SAGE BACKEND: Unauthenticated roadmap request is rejected with 401', async () => {
-  const res = await makeRequest(app, {
-    path: '/api/roadmaps/generate',
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' }
-  }, { goal: 'Learn Rust programming' });
+test('SAGE BACKEND: Guest request without auth header is accepted (not 401)', async () => {
+  const originalFetch = global.fetch;
+  global.fetch = async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({
+      candidates: [{ content: { parts: [{ text: JSON.stringify({ title: 'Guest Roadmap', nodes: [] }) }] } }]
+    })
+  });
 
-  assert.equal(res.status, 401, 'Should return HTTP 401 Unauthorized');
-  assert.equal(res.body.success, false);
-  assert.equal(res.body.code, 'UNAUTHORIZED');
-  assert.ok(res.body.requestId, 'Response must include requestId');
+  try {
+    const res = await makeRequest(app, {
+      path: '/api/roadmaps/generate',
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' }
+    }, { goal: 'Learn Rust programming' });
+
+    assert.equal(res.status, 200, 'Guest request without auth header should be accepted');
+    assert.equal(res.body.success, true);
+    assert.ok(res.body.requestId, 'Response must include requestId');
+  } finally {
+    global.fetch = originalFetch;
+  }
 });
 
 test('SAGE BACKEND: Invalid token rejected with 401', async () => {

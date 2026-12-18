@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -73,6 +74,7 @@ import com.example.ui.components.GlassButton
 import com.example.ui.components.GlassButtonVariant
 import com.example.ui.components.GlassCard
 import com.example.ui.components.GlassLevel
+import com.example.ui.components.SageBrandAvatar
 import com.example.ui.theme.SageError
 import com.example.ui.theme.SageGlassBorder
 import com.example.ui.theme.SageGlassBorderGlow
@@ -104,6 +106,11 @@ fun AuthScreen(
     var currentMode by remember { mutableStateOf(initialMode) }
     val uiState by authViewModel.uiState.collectAsState()
     val focusManager = LocalFocusManager.current
+
+    BackHandler {
+        authViewModel.clearState()
+        onBack()
+    }
 
     // Form fields state
     var fullName by remember { mutableStateOf("") }
@@ -175,19 +182,7 @@ fun AuthScreen(
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 // Header brand badge
-                Box(
-                    modifier = Modifier
-                        .size(56.dp)
-                        .clip(CircleShape)
-                        .background(SageGlassL2)
-                        .border(1.dp, SageGlassBorderGlow, CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "🌿",
-                        fontSize = 26.sp
-                    )
-                }
+                SageBrandAvatar(size = 56.dp)
 
                 Text(
                     text = when (currentMode) {
@@ -657,12 +652,23 @@ fun AuthScreen(
                         modifier = Modifier.padding(14.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Text(
-                            text = "🔒 Security & Account Architecture",
-                            color = SageTextPrimary,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 12.sp
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Lock,
+                                contentDescription = null,
+                                tint = SagePrimaryLight,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = "Security & Account Architecture",
+                                color = SageTextPrimary,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.sp
+                            )
+                        }
                         Text(
                             text = "Credentials are authenticated directly with Google Firebase over encrypted TLS. Passwords are never stored on device or sent to any custom server. Guest progress is fully preserved.",
                             color = SageTextMuted,

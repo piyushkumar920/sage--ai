@@ -38,8 +38,11 @@ import androidx.compose.material.icons.filled.Logout
 import androidx.compose.material.icons.filled.ManageAccounts
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -48,6 +51,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import com.example.BuildConfig
+import com.example.data.update.AppUpdateUiState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -96,6 +101,9 @@ fun SettingsScreen(
     syncStatus: String = "Active",
     lastErrorCode: String? = null,
     onOpenDocumentManager: (() -> Unit)? = null,
+    appUpdateState: AppUpdateUiState = AppUpdateUiState.Idle,
+    onCheckForUpdates: () -> Unit = {},
+    onOpenAvailableUpdateDialog: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val currentUser by authViewModel.currentUser.collectAsState()
@@ -479,7 +487,12 @@ fun SettingsScreen(
                                         .border(1.dp, SagePrimaryLight.copy(alpha = 0.4f), RoundedCornerShape(10.dp)),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Text(text = "🎓", fontSize = 20.sp)
+                                    Icon(
+                                        imageVector = Icons.Default.School,
+                                        contentDescription = "Academic Profile",
+                                        tint = SagePrimaryLight,
+                                        modifier = Modifier.size(20.dp)
+                                    )
                                 }
                                 Spacer(modifier = Modifier.width(12.dp))
                                 Column {
@@ -606,6 +619,143 @@ fun SettingsScreen(
                             title = "Server-Side AI Privacy",
                             subtitle = "Gemini interactions route via Render backend proxy. No credentials stored on device."
                         )
+                    }
+                }
+
+                // SECTION 2.5: APP UPDATES
+                Text(
+                    text = "APP UPDATES",
+                    color = SagePrimaryLight,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.sp,
+                    modifier = Modifier.padding(start = 4.dp, top = 8.dp)
+                )
+
+                val isCheckingUpdate = appUpdateState is AppUpdateUiState.Checking
+                val updateStatusBadge: Pair<String, Color> = when (appUpdateState) {
+                    is AppUpdateUiState.Checking -> "Checking..." to SagePrimaryLight
+                    is AppUpdateUiState.OptionalUpdateAvailable -> "v${appUpdateState.release.latestVersionName} Available" to SagePrimaryLight
+                    is AppUpdateUiState.MandatoryUpdateRequired -> "Update Required" to SageGold
+                    is AppUpdateUiState.UpToDate -> "Up to date" to SageSuccess
+                    is AppUpdateUiState.CheckError -> "Check failed" to SageError
+                    is AppUpdateUiState.Idle -> "v${BuildConfig.VERSION_NAME}" to SageTextSecondary
+                }
+                val updateSubtitle: String = when (appUpdateState) {
+                    is AppUpdateUiState.Checking -> "Checking Firestore for the latest Sage release..."
+                    is AppUpdateUiState.OptionalUpdateAvailable ->
+                        "Version ${appUpdateState.release.latestVersionName} (Build ${appUpdateState.release.latestVersionCode}) is ready to install."
+                    is AppUpdateUiState.MandatoryUpdateRequired ->
+                        "A required update (v${appUpdateState.release.latestVersionName}) is available."
+                    is AppUpdateUiState.UpToDate ->
+                        if (appUpdateState.fromManualCheck) "You're on the latest version of Sage."
+                        else "Installed: Sage v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})"
+                    is AppUpdateUiState.CheckError -> appUpdateState.message
+                    is AppUpdateUiState.Idle ->
+                        "Installed: Sage v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})"
+                }
+                val hasPendingUpdate = appUpdateState is AppUpdateUiState.OptionalUpdateAvailable ||
+                    appUpdateState is AppUpdateUiState.MandatoryUpdateRequired
+
+                GlassCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("settings_app_updates_card"),
+                    level = GlassLevel.L1,
+                    shape = RoundedCornerShape(18.dp)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(updateStatusBadge.second.copy(alpha = 0.15f))
+                                    .border(1.dp, updateStatusBadge.second.copy(alpha = 0.35f), RoundedCornerShape(10.dp)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (isCheckingUpdate) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(18.dp),
+                                        color = SagePrimaryLight,
+                                        strokeWidth = 2.dp
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = Icons.Default.SystemUpdate,
+                                        contentDescription = "App Updates",
+                                        tint = updateStatusBadge.second,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text(
+                                        text = "Sage App Version",
+                                        color = SageTextPrimary,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 14.sp
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(6.dp))
+                                            .background(updateStatusBadge.second.copy(alpha = 0.18f))
+                                            .padding(horizontal = 7.dp, vertical = 2.dp)
+                                    ) {
+                                        Text(
+                                            text = updateStatusBadge.first,
+                                            color = updateStatusBadge.second,
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = updateSubtitle,
+                                    color = if (appUpdateState is AppUpdateUiState.CheckError) SageError else SageTextSecondary,
+                                    fontSize = 11.sp,
+                                    lineHeight = 15.sp
+                                )
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            if (hasPendingUpdate) {
+                                GlassButton(
+                                    text = "Update Now",
+                                    onClick = onOpenAvailableUpdateDialog,
+                                    variant = GlassButtonVariant.Primary,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("settings_open_update_button")
+                                )
+                            }
+                            GlassButton(
+                                text = if (isCheckingUpdate) "Checking..." else "Check for Updates",
+                                onClick = { if (!isCheckingUpdate) onCheckForUpdates() },
+                                variant = if (hasPendingUpdate) GlassButtonVariant.Secondary else GlassButtonVariant.Primary,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("settings_check_updates_button")
+                            )
+                        }
                     }
                 }
 

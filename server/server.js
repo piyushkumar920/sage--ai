@@ -2020,19 +2020,24 @@ app.post('/api/roadmaps/generate', async (req, res) => {
   const requestId = req.requestId || 'unknown';
   console.log(`[${requestId}] [ROADMAPS] Request received for goal: "${req.body?.goal}"`);
 
-  // 1. Authenticate using Firebase ID token
-  const auth = await verifyFirebaseIdToken(req);
-  if (!auth.verified) {
-    console.warn(`[${requestId}] [ROADMAPS] Unauthorized request: ${auth.error}`);
-    return res.status(401).json({
-      ok: false,
-      success: false,
-      error: auth.error || 'Authentication required to generate AI roadmap.',
-      code: 'UNAUTHORIZED',
-      service: SERVICE_NAME,
-      requestId,
-      timestamp: new Date().toISOString()
-    });
+  // 1. Authenticate using Firebase ID token if provided; allow guest learners if no auth header
+  const authHeader = req.headers['authorization'] || '';
+  let userUid = 'guest_learner';
+  if (authHeader) {
+    const auth = await verifyFirebaseIdToken(req);
+    if (!auth.verified) {
+      console.warn(`[${requestId}] [ROADMAPS] Unauthorized request: ${auth.error}`);
+      return res.status(401).json({
+        ok: false,
+        success: false,
+        error: auth.error || 'Authentication required to generate AI roadmap.',
+        code: 'UNAUTHORIZED',
+        service: SERVICE_NAME,
+        requestId,
+        timestamp: new Date().toISOString()
+      });
+    }
+    userUid = auth.uid;
   }
 
   // 2. Validate Request Body

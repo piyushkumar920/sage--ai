@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -97,6 +98,10 @@ fun QuizScreen(
     onStartLearning: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    BackHandler {
+        onBack()
+    }
+
     var isLoading by remember { mutableStateOf(true) }
     var questions by remember { mutableStateOf<List<QuizQuestion>>(emptyList()) }
     var currentQuestionIndex by remember { mutableIntStateOf(0) }

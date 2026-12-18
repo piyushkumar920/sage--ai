@@ -2,14 +2,11 @@ package com.example.ui.components
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -19,9 +16,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -29,14 +26,14 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -56,13 +53,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.ui.theme.SageAccent
-import com.example.ui.theme.SageAccentDark
+import com.example.ui.theme.SageAmbientBlue
+import com.example.ui.theme.SageAmbientPurple
+import com.example.ui.theme.SageAmbientViolet
 import com.example.ui.theme.SageBackground
-import com.example.ui.theme.SageCardBorder
 import com.example.ui.theme.SageGlassBorder
 import com.example.ui.theme.SageGlassBorderGlow
-import com.example.ui.theme.SageGlassBorderStrong
 import com.example.ui.theme.SageGlassBorderSubtle
 import com.example.ui.theme.SageGlassL1
 import com.example.ui.theme.SageGlassL2
@@ -70,7 +66,6 @@ import com.example.ui.theme.SageGlassL3
 import com.example.ui.theme.SageGlassL4
 import com.example.ui.theme.SageGlowEnd
 import com.example.ui.theme.SageGlowStart
-import com.example.ui.theme.SageGold
 import com.example.ui.theme.SagePrimary
 import com.example.ui.theme.SagePrimaryLight
 import com.example.ui.theme.SagePrimaryStart
@@ -79,10 +74,10 @@ import com.example.ui.theme.SageTextPrimary
 import com.example.ui.theme.SageTextSecondary
 
 enum class GlassLevel {
-    L1, // Subtle glass for secondary / grouped content
-    L2, // Medium glass for regular cards
-    L3, // Strong glass for interactive surfaces
-    L4  // Floating glass for overlays, modals, and primary action sheets
+    L1, // Subtle base card surface
+    L2, // Elevated glass card surface
+    L3, // Highlighted / active glass surface
+    L4  // Floating sheet / dock surface
 }
 
 enum class GlassButtonVariant {
@@ -93,105 +88,61 @@ enum class GlassButtonVariant {
 }
 
 /**
- * Atmospheric background that renders a dark cinematic foundation (#08080F)
- * with vibrant, slow ambient purple/cyan/violet glows shining beneath glass surfaces.
+ * Deep obsidian midnight backdrop with subtle purple/violet/cyan ambient gradient glows.
  */
 @Composable
 fun AmbientGlowBackground(
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit
 ) {
-    val infiniteTransition = rememberInfiniteTransition(label = "ambient_motion")
-    
-    // Smooth cinematic ambient phase shifts
-    val purpleOffset by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(8000, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "purple_ambient_phase"
-    )
-
-    val blueOffset by infiniteTransition.animateFloat(
-        initialValue = 1f,
-        targetValue = 0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(10000, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "blue_ambient_phase"
-    )
-
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(SageBackground)
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(
+                        SageBackground,
+                        Color(0xFF0E0B1D),
+                        Color(0xFF080710)
+                    )
+                )
+            )
             .drawBehind {
-                val canvasW = size.width
-                val canvasH = size.height
-
-                // 1. Rich upper-left/center vibrant purple atmospheric glow
-                val purpleCenter = Offset(
-                    x = canvasW * (0.22f + 0.14f * purpleOffset),
-                    y = canvasH * (0.12f + 0.10f * purpleOffset)
-                )
-                val purpleRadius = canvasW * 1.15f
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            SageGlowStart.copy(alpha = 0.42f),
-                            SagePrimary.copy(alpha = 0.28f),
-                            SagePrimaryStart.copy(alpha = 0.12f),
+                            SageAmbientPurple,
                             Color.Transparent
                         ),
-                        center = purpleCenter,
-                        radius = purpleRadius
+                        center = Offset(size.width * 0.18f, size.height * 0.14f),
+                        radius = size.maxDimension * 0.55f
                     ),
-                    radius = purpleRadius,
-                    center = purpleCenter
+                    radius = size.maxDimension * 0.55f,
+                    center = Offset(size.width * 0.18f, size.height * 0.14f)
                 )
-
-                // 2. Rich lower-right cyan/electric-blue atmospheric glow
-                val blueCenter = Offset(
-                    x = canvasW * (0.85f - 0.14f * blueOffset),
-                    y = canvasH * (0.76f - 0.10f * blueOffset)
-                )
-                val blueRadius = canvasW * 1.05f
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            Color(0xFF06B6D4).copy(alpha = 0.36f),
-                            SageAccent.copy(alpha = 0.22f),
-                            SageAccentDark.copy(alpha = 0.08f),
+                            SageAmbientBlue,
                             Color.Transparent
                         ),
-                        center = blueCenter,
-                        radius = blueRadius
+                        center = Offset(size.width * 0.85f, size.height * 0.42f),
+                        radius = size.maxDimension * 0.48f
                     ),
-                    radius = blueRadius,
-                    center = blueCenter
+                    radius = size.maxDimension * 0.48f,
+                    center = Offset(size.width * 0.85f, size.height * 0.42f)
                 )
-
-                // 3. Subtle mid-center ambient violet warmth
-                val midCenter = Offset(
-                    x = canvasW * (0.50f + 0.10f * (blueOffset - purpleOffset)),
-                    y = canvasH * 0.46f
-                )
-                val midRadius = canvasW * 0.85f
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            Color(0xFF8B5CF6).copy(alpha = 0.26f),
-                            SageGlowEnd.copy(alpha = 0.12f),
+                            SageAmbientViolet,
                             Color.Transparent
                         ),
-                        center = midCenter,
-                        radius = midRadius
+                        center = Offset(size.width * 0.45f, size.height * 0.88f),
+                        radius = size.maxDimension * 0.52f
                     ),
-                    radius = midRadius,
-                    center = midCenter
+                    radius = size.maxDimension * 0.52f,
+                    center = Offset(size.width * 0.45f, size.height * 0.88f)
                 )
             },
         content = content
@@ -199,15 +150,14 @@ fun AmbientGlowBackground(
 }
 
 /**
- * Premium Frosted Glass Card with translucent layered gradient, specular rim highlight,
- * and responsive micro-interaction press scaling.
+ * Dark luxury purple-tinted glass card with subtle gradient border.
  */
 @Composable
 fun GlassCard(
     modifier: Modifier = Modifier,
     level: GlassLevel = GlassLevel.L2,
     shape: Shape = RoundedCornerShape(20.dp),
-    border: androidx.compose.foundation.BorderStroke? = null,
+    border: BorderStroke? = null,
     borderColor: Color? = null,
     borderWidth: Dp = 1.dp,
     glowColor: Color? = null,
@@ -218,144 +168,75 @@ fun GlassCard(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
 
-    // Smooth spring press animation: 1.0f -> 0.985f with fast recovery
     val scale by animateFloatAsState(
         targetValue = if (isPressed && onClick != null) 0.985f else 1f,
-        animationSpec = spring(
-            dampingRatio = 0.76f,
-            stiffness = 600f
-        ),
-        label = "glass_card_press"
+        animationSpec = spring(dampingRatio = 0.78f, stiffness = 650f),
+        label = "card_press_scale"
     )
 
-    val pressGlow by animateFloatAsState(
-        targetValue = if (isPressed && onClick != null) 1f else 0f,
-        animationSpec = spring(dampingRatio = 0.76f, stiffness = 600f),
-        label = "glass_card_press_glow"
-    )
-
-    val pressAlpha by animateFloatAsState(
-        targetValue = if (isPressed && onClick != null) 0.96f else 1f,
-        animationSpec = spring(dampingRatio = 0.8f, stiffness = 600f),
-        label = "glass_card_alpha"
-    )
-
-    // True translucent layered glass brush that lets background atmospheric glow shine through
-    val glassSurfaceBrush = remember(level) {
-        when (level) {
-            GlassLevel.L1 -> Brush.verticalGradient(
-                listOf(
-                    Color.White.copy(alpha = 0.08f),
-                    Color(0x22121226),
-                    Color.White.copy(alpha = 0.03f)
-                )
-            )
-            GlassLevel.L2 -> Brush.verticalGradient(
-                listOf(
-                    Color.White.copy(alpha = 0.12f),
-                    Color(0x3514142E),
-                    Color.White.copy(alpha = 0.04f)
-                )
-            )
-            GlassLevel.L3 -> Brush.verticalGradient(
-                listOf(
-                    Color.White.copy(alpha = 0.16f),
-                    Color(0x45181838),
-                    Color.White.copy(alpha = 0.06f)
-                )
-            )
-            GlassLevel.L4 -> Brush.verticalGradient(
-                listOf(
-                    Color.White.copy(alpha = 0.22f),
-                    Color(0x60202048),
-                    Color.White.copy(alpha = 0.08f)
-                )
-            )
-        }
+    val containerBrush = when (level) {
+        GlassLevel.L1 -> Brush.verticalGradient(listOf(SageGlassL1, Color(0xFF100E1F)))
+        GlassLevel.L2 -> Brush.verticalGradient(listOf(SageGlassL2, SageGlassL1))
+        GlassLevel.L3 -> Brush.verticalGradient(listOf(SageGlassL3, SageGlassL2))
+        GlassLevel.L4 -> Brush.verticalGradient(listOf(SageGlassL4, SageGlassL3))
     }
 
-    // Top-catching specular highlight rim border
-    val defaultBorderBrush = remember(borderColor, glowColor, glowBorder, level, border) {
-        if (border != null) {
-            border.brush
-        } else if (borderColor != null) {
-            Brush.verticalGradient(listOf(borderColor, borderColor.copy(alpha = 0.45f)))
-        } else if (glowColor != null || glowBorder) {
-            val effGlow = glowColor ?: SageGold
-            Brush.verticalGradient(
-                listOf(
-                    Color.White.copy(alpha = 0.65f),
-                    effGlow.copy(alpha = 0.75f),
-                    effGlow.copy(alpha = 0.25f)
-                )
+    val resolvedBorderBrush = when {
+        borderColor != null -> Brush.linearGradient(
+            listOf(
+                borderColor.copy(alpha = 0.85f),
+                borderColor.copy(alpha = 0.45f)
             )
-        } else {
-            when (level) {
-                GlassLevel.L1 -> Brush.verticalGradient(
-                    listOf(
-                        Color.White.copy(alpha = 0.24f),
-                        Color.White.copy(alpha = 0.08f),
-                        Color.White.copy(alpha = 0.03f)
-                    )
-                )
-                GlassLevel.L2 -> Brush.verticalGradient(
-                    listOf(
-                        Color.White.copy(alpha = 0.38f),
-                        SageGlassBorderGlow.copy(alpha = 0.40f),
-                        Color.White.copy(alpha = 0.08f)
-                    )
-                )
-                GlassLevel.L3 -> Brush.verticalGradient(
-                    listOf(
-                        Color.White.copy(alpha = 0.50f),
-                        SageGlassBorderGlow.copy(alpha = 0.60f),
-                        Color.White.copy(alpha = 0.12f)
-                    )
-                )
-                GlassLevel.L4 -> Brush.verticalGradient(
-                    listOf(
-                        Color.White.copy(alpha = 0.65f),
-                        SagePrimaryLight.copy(alpha = 0.70f),
-                        Color.White.copy(alpha = 0.20f)
-                    )
-                )
-            }
-        }
+        )
+        glowColor != null -> Brush.linearGradient(
+            listOf(
+                Color.White.copy(alpha = 0.25f),
+                glowColor.copy(alpha = 0.65f),
+                Color.White.copy(alpha = 0.08f)
+            )
+        )
+        glowBorder -> Brush.linearGradient(
+            listOf(
+                Color.White.copy(alpha = 0.26f),
+                SagePrimaryLight.copy(alpha = 0.65f),
+                SageGlowEnd.copy(alpha = 0.35f)
+            )
+        )
+        level == GlassLevel.L1 -> Brush.linearGradient(
+            listOf(
+                Color.White.copy(alpha = 0.10f),
+                SageGlassBorderSubtle
+            )
+        )
+        else -> Brush.linearGradient(
+            listOf(
+                Color.White.copy(alpha = 0.16f),
+                SageGlassBorderGlow.copy(alpha = 0.30f),
+                Color.White.copy(alpha = 0.05f)
+            )
+        )
     }
-    val effectiveWidth = border?.width ?: borderWidth
+
+    val borderModifier = if (border != null) {
+        Modifier.border(border, shape)
+    } else {
+        Modifier.border(borderWidth, resolvedBorderBrush, shape)
+    }
 
     Box(
         modifier = modifier
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
-                alpha = pressAlpha
             }
             .clip(shape)
-            .background(glassSurfaceBrush)
-            .border(effectiveWidth, defaultBorderBrush, shape)
-            .drawBehind {
-                // Subtle top specular highlight line (real refractive glass sheen)
-                val baseHighlightAlpha = if (level >= GlassLevel.L3) 0.35f else 0.22f
-                val effectiveHighlightAlpha = (baseHighlightAlpha + (pressGlow * 0.20f)).coerceAtMost(0.85f)
-                drawLine(
-                    brush = Brush.horizontalGradient(
-                        listOf(
-                            Color.Transparent,
-                            Color.White.copy(alpha = effectiveHighlightAlpha),
-                            Color.Transparent
-                        )
-                    ),
-                    start = Offset(x = size.width * 0.15f, y = 1f),
-                    end = Offset(x = size.width * 0.85f, y = 1f),
-                    strokeWidth = 1.5f + (pressGlow * 0.5f)
-                )
-            }
+            .background(containerBrush)
+            .then(borderModifier)
             .then(
                 if (onClick != null) {
                     Modifier.clickable(
                         interactionSource = interactionSource,
-                        indication = null,
+                        indication = LocalIndication.current,
                         onClick = onClick
                     )
                 } else Modifier
@@ -365,8 +246,7 @@ fun GlassCard(
 }
 
 /**
- * Premium Interactive Glass Button with translucent gradient,
- * specular highlight, soft glow, and refined 1.0f -> 0.96f tactile press spring.
+ * Purple gradient primary button & frosted glass secondary/outline buttons.
  */
 @Composable
 fun GlassButton(
@@ -384,63 +264,48 @@ fun GlassButton(
 
     val scale by animateFloatAsState(
         targetValue = if (isPressed && enabled) 0.97f else 1f,
-        animationSpec = spring(dampingRatio = 0.72f, stiffness = 600f),
-        label = "glass_button_scale"
+        animationSpec = spring(dampingRatio = 0.78f, stiffness = 650f),
+        label = "button_press_scale"
     )
 
-    val pressGlow by animateFloatAsState(
-        targetValue = if (isPressed && enabled) 1f else 0f,
-        animationSpec = spring(dampingRatio = 0.72f, stiffness = 600f),
-        label = "glass_button_press_glow"
-    )
+    val resolvedVariant = if (!isPrimary && variant == GlassButtonVariant.Primary) {
+        GlassButtonVariant.Secondary
+    } else {
+        variant
+    }
 
-    val buttonBrush = when (variant) {
-        GlassButtonVariant.Primary -> Brush.verticalGradient(
-            listOf(
-                SagePrimaryLight.copy(alpha = 0.88f),
-                SagePrimary.copy(alpha = 0.76f),
-                SagePrimaryStart.copy(alpha = 0.80f)
-            )
+    val backgroundBrush = when (resolvedVariant) {
+        GlassButtonVariant.Primary -> Brush.linearGradient(
+            listOf(SagePrimaryStart, SagePrimary)
         )
-        GlassButtonVariant.Secondary -> Brush.verticalGradient(
-            listOf(
-                Color.White.copy(alpha = 0.16f),
-                Color(0x351A1A35),
-                Color.White.copy(alpha = 0.05f)
-            )
+        GlassButtonVariant.Secondary -> Brush.linearGradient(
+            listOf(SageGlassL3, SageGlassL2)
         )
-        GlassButtonVariant.Outline -> Brush.verticalGradient(
-            listOf(
-                Color.White.copy(alpha = 0.10f),
-                Color(0x20141428),
-                Color.White.copy(alpha = 0.03f)
-            )
+        GlassButtonVariant.Outline -> Brush.linearGradient(
+            listOf(Color.Transparent, Color.Transparent)
         )
-        GlassButtonVariant.Ghost -> Brush.verticalGradient(
+        GlassButtonVariant.Ghost -> Brush.linearGradient(
             listOf(Color.Transparent, Color.Transparent)
         )
     }
 
-    val borderBrush = when (variant) {
-        GlassButtonVariant.Primary -> Brush.verticalGradient(
+    val borderBrush = when (resolvedVariant) {
+        GlassButtonVariant.Primary -> Brush.linearGradient(
             listOf(
-                Color.White.copy(alpha = 0.75f),
-                SageGlowEnd.copy(alpha = 0.80f),
-                Color.White.copy(alpha = 0.25f)
+                Color.White.copy(alpha = 0.42f),
+                SagePrimaryLight.copy(alpha = 0.65f)
             )
         )
-        GlassButtonVariant.Secondary -> Brush.verticalGradient(
+        GlassButtonVariant.Secondary -> Brush.linearGradient(
             listOf(
-                Color.White.copy(alpha = 0.35f),
-                SageGlassBorderGlow.copy(alpha = 0.40f),
-                Color.White.copy(alpha = 0.10f)
+                Color.White.copy(alpha = 0.18f),
+                SageGlassBorderGlow.copy(alpha = 0.35f)
             )
         )
-        GlassButtonVariant.Outline -> Brush.verticalGradient(
+        GlassButtonVariant.Outline -> Brush.linearGradient(
             listOf(
-                Color.White.copy(alpha = 0.40f),
-                SageGlassBorderGlow.copy(alpha = 0.50f),
-                Color.White.copy(alpha = 0.15f)
+                SagePrimaryLight.copy(alpha = 0.7f),
+                SageGlowEnd.copy(alpha = 0.5f)
             )
         )
         GlassButtonVariant.Ghost -> Brush.linearGradient(
@@ -448,7 +313,7 @@ fun GlassButton(
         )
     }
 
-    val contentColor = when (variant) {
+    val contentColor = when (resolvedVariant) {
         GlassButtonVariant.Primary -> Color.White
         GlassButtonVariant.Secondary -> SageTextPrimary
         GlassButtonVariant.Outline -> SagePrimaryLight
@@ -460,32 +325,19 @@ fun GlassButton(
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
-                alpha = if (enabled) 1f else 0.5f
+                alpha = if (enabled) 1f else 0.45f
             }
             .clip(shape)
-            .background(buttonBrush)
-            .border(1.2.dp, borderBrush, shape)
-            .drawBehind {
-                // Top inner specular sheen + press brightness
-                val baseSheen = if (variant == GlassButtonVariant.Primary) 0.50f else 0.25f
-                val effectiveSheen = (baseSheen + (pressGlow * 0.25f)).coerceAtMost(0.90f)
-                drawLine(
-                    brush = Brush.horizontalGradient(
-                        listOf(
-                            Color.Transparent,
-                            Color.White.copy(alpha = effectiveSheen),
-                            Color.Transparent
-                        )
-                    ),
-                    start = Offset(x = size.width * 0.15f, y = 1f),
-                    end = Offset(x = size.width * 0.85f, y = 1f),
-                    strokeWidth = 1.5f + (pressGlow * 0.5f)
-                )
-            }
+            .background(backgroundBrush)
+            .then(
+                if (resolvedVariant != GlassButtonVariant.Ghost) {
+                    Modifier.border(1.dp, borderBrush, shape)
+                } else Modifier
+            )
             .clickable(
                 enabled = enabled,
                 interactionSource = interactionSource,
-                indication = null,
+                indication = LocalIndication.current,
                 onClick = onClick
             )
             .padding(horizontal = 14.dp, vertical = 10.dp),
@@ -506,10 +358,10 @@ fun GlassButton(
             }
             Text(
                 text = text,
+                style = MaterialTheme.typography.labelLarge,
                 color = contentColor,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 fontSize = 13.sp,
-                letterSpacing = 0.2.sp,
                 maxLines = 1,
                 softWrap = false
             )
@@ -518,7 +370,7 @@ fun GlassButton(
 }
 
 /**
- * Premium Glass Category / Filter Chip with smooth selection transition.
+ * Purple-gradient interactive filter/category chip.
  */
 @Composable
 fun GlassChip(
@@ -533,41 +385,50 @@ fun GlassChip(
     val isPressed by interactionSource.collectIsPressedAsState()
 
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.97f else 1f,
-        animationSpec = spring(dampingRatio = 0.72f, stiffness = 600f),
+        targetValue = if (isPressed) 0.96f else 1f,
+        animationSpec = spring(dampingRatio = 0.78f, stiffness = 650f),
         label = "chip_scale"
     )
 
     val backgroundColor by animateColorAsState(
-        targetValue = if (selected) SagePrimaryStart.copy(alpha = 0.75f) else SageGlassL1,
-        animationSpec = tween(180, easing = FastOutSlowInEasing),
+        targetValue = if (selected) SagePrimary else SageGlassL1,
+        animationSpec = tween(160, easing = FastOutSlowInEasing),
         label = "chip_bg"
     )
 
     val borderColor by animateColorAsState(
-        targetValue = if (selected) SagePrimaryLight.copy(alpha = 0.8f) else SageGlassBorder,
-        animationSpec = tween(180, easing = FastOutSlowInEasing),
+        targetValue = if (selected) SagePrimaryLight else SageGlassBorder,
+        animationSpec = tween(160, easing = FastOutSlowInEasing),
         label = "chip_border"
     )
 
     val textColor by animateColorAsState(
         targetValue = if (selected) Color.White else SageTextSecondary,
-        animationSpec = tween(180, easing = FastOutSlowInEasing),
+        animationSpec = tween(160, easing = FastOutSlowInEasing),
         label = "chip_text"
     )
 
+    val chipShape = RoundedCornerShape(14.dp)
+
     Box(
         modifier = modifier
+            .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
             }
-            .clip(RoundedCornerShape(16.dp))
-            .background(backgroundColor)
-            .border(1.dp, borderColor, RoundedCornerShape(16.dp))
+            .clip(chipShape)
+            .background(
+                if (selected) {
+                    Brush.linearGradient(listOf(SagePrimaryStart, SagePrimary))
+                } else {
+                    Brush.linearGradient(listOf(backgroundColor, backgroundColor))
+                }
+            )
+            .border(1.dp, borderColor, chipShape)
             .clickable(
                 interactionSource = interactionSource,
-                indication = null,
+                indication = LocalIndication.current,
                 onClick = onClick
             )
             .padding(horizontal = 14.dp, vertical = 8.dp),
@@ -588,6 +449,7 @@ fun GlassChip(
             }
             Text(
                 text = text,
+                style = MaterialTheme.typography.labelMedium,
                 color = textColor,
                 fontSize = 12.sp,
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
@@ -597,7 +459,7 @@ fun GlassChip(
 }
 
 /**
- * Refined Glass Status Badge for Topic states, difficulty levels, and tags.
+ * Translucent tonal status badge.
  */
 @Composable
 fun GlassBadge(
@@ -606,11 +468,13 @@ fun GlassBadge(
     modifier: Modifier = Modifier,
     icon: ImageVector? = null
 ) {
+    val badgeShape = RoundedCornerShape(8.dp)
+
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
+            .clip(badgeShape)
             .background(color.copy(alpha = 0.16f))
-            .border(1.dp, color.copy(alpha = 0.38f), RoundedCornerShape(12.dp))
+            .border(1.dp, color.copy(alpha = 0.38f), badgeShape)
             .padding(horizontal = 8.dp, vertical = 4.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -629,19 +493,18 @@ fun GlassBadge(
             }
             Text(
                 text = text,
+                style = MaterialTheme.typography.labelSmall,
                 color = color,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.SemiBold,
-                letterSpacing = 0.3.sp
+                letterSpacing = 0.2.sp
             )
         }
     }
 }
 
 /**
- * Premium Floating Glass Dock for Bottom Navigation
- * Features a floating rounded pill container with translucent frosted glass,
- * ambient edge highlight, and an animated sliding glowing glass pill indicator.
+ * Floating dark-purple glass bottom navigation dock with glowing purple active indicator.
  */
 @Composable
 fun GlassDock(
@@ -656,108 +519,78 @@ fun GlassDock(
         com.example.NavTab.SETTINGS -> 3
     }
 
-    // Physical traveling active pill with spring physics
     val animatedIndex by animateFloatAsState(
         targetValue = activeIndex.toFloat(),
         animationSpec = spring(
-            dampingRatio = 0.76f,
-            stiffness = 450f
+            dampingRatio = 0.78f,
+            stiffness = 500f
         ),
-        label = "dock_traveling_pill"
+        label = "dock_active_pill"
     )
+
+    val dockShape = RoundedCornerShape(24.dp)
+    val pillShape = RoundedCornerShape(18.dp)
 
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 10.dp)
+            .padding(horizontal = 18.dp, vertical = 10.dp)
             .testTag("bottom_navigation_bar"),
         contentAlignment = Alignment.Center
     ) {
-        // Floating glass capsule
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(32.dp))
+                .clip(dockShape)
                 .background(
                     Brush.verticalGradient(
                         listOf(
-                            Color.White.copy(alpha = 0.18f),
-                            Color(0x65151532),
-                            Color.White.copy(alpha = 0.05f)
+                            Color(0xF01C1736),
+                            Color(0xF5120F24)
                         )
                     )
                 )
                 .border(
-                    width = 1.2.dp,
-                    brush = Brush.verticalGradient(
+                    width = 1.dp,
+                    brush = Brush.linearGradient(
                         listOf(
-                            Color.White.copy(alpha = 0.55f),
-                            SageGlassBorderGlow.copy(alpha = 0.50f),
-                            Color.White.copy(alpha = 0.14f)
+                            Color.White.copy(alpha = 0.24f),
+                            SageGlowStart.copy(alpha = 0.45f),
+                            SageGlowEnd.copy(alpha = 0.22f)
                         )
                     ),
-                    shape = RoundedCornerShape(32.dp)
+                    shape = dockShape
                 )
-                .drawBehind {
-                    // Top rim highlight for the floating dock
-                    drawLine(
-                        brush = Brush.horizontalGradient(
-                            listOf(
-                                Color.Transparent,
-                                Color.White.copy(alpha = 0.45f),
-                                Color.Transparent
-                            )
-                        ),
-                        start = Offset(x = size.width * 0.12f, y = 1f),
-                        end = Offset(x = size.width * 0.88f, y = 1f),
-                        strokeWidth = 1.5f
-                    )
-                }
-                .padding(horizontal = 8.dp, vertical = 8.dp)
+                .padding(horizontal = 6.dp, vertical = 6.dp)
         ) {
             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                 val tabWidth = maxWidth / 4
 
-                // Smooth traveling active glowing glass pill
+                // Glowing purple gradient active indicator pill
                 Box(
                     modifier = Modifier
                         .offset(x = tabWidth * animatedIndex)
                         .width(tabWidth)
-                        .height(56.dp)
-                        .clip(RoundedCornerShape(22.dp))
+                        .height(54.dp)
+                        .clip(pillShape)
                         .background(
-                            Brush.verticalGradient(
+                            Brush.linearGradient(
                                 listOf(
-                                    SagePrimaryLight.copy(alpha = 0.48f),
-                                    SagePrimaryStart.copy(alpha = 0.38f)
+                                    SagePrimaryStart.copy(alpha = 0.85f),
+                                    SagePrimary.copy(alpha = 0.75f)
                                 )
                             )
                         )
                         .border(
-                            width = 1.dp,
-                            brush = Brush.verticalGradient(
+                            1.dp,
+                            Brush.linearGradient(
                                 listOf(
-                                    Color.White.copy(alpha = 0.65f),
-                                    SageGlassBorderGlow.copy(alpha = 0.55f),
-                                    Color.White.copy(alpha = 0.20f)
+                                    Color.White.copy(alpha = 0.35f),
+                                    SagePrimaryLight.copy(alpha = 0.45f)
                                 )
                             ),
-                            shape = RoundedCornerShape(22.dp)
+                            pillShape
                         )
-                        .drawBehind {
-                            drawLine(
-                                brush = Brush.horizontalGradient(
-                                    listOf(
-                                        Color.Transparent,
-                                        Color.White.copy(alpha = 0.70f),
-                                        Color.Transparent
-                                    )
-                                ),
-                                start = Offset(x = size.width * 0.15f, y = 1f),
-                                end = Offset(x = size.width * 0.85f, y = 1f),
-                                strokeWidth = 1.5f
-                            )
-                        }
                 )
 
                 Row(
@@ -768,33 +601,37 @@ fun GlassDock(
                     GlassDockItem(
                         selected = currentTab == com.example.NavTab.HOME,
                         onClick = { onTabSelected(com.example.NavTab.HOME) },
-                        icon = androidx.compose.material.icons.Icons.Default.Home,
+                        icon = Icons.Default.Home,
                         label = "Home",
                         testTag = "nav_tab_home",
+                        pillShape = pillShape,
                         modifier = Modifier.weight(1f)
                     )
                     GlassDockItem(
                         selected = currentTab == com.example.NavTab.EXPLORE,
                         onClick = { onTabSelected(com.example.NavTab.EXPLORE) },
-                        icon = androidx.compose.material.icons.Icons.AutoMirrored.Filled.MenuBook,
+                        icon = Icons.AutoMirrored.Filled.MenuBook,
                         label = "Explore",
                         testTag = "nav_tab_explore",
+                        pillShape = pillShape,
                         modifier = Modifier.weight(1f)
                     )
                     GlassDockItem(
                         selected = currentTab == com.example.NavTab.PROGRESS,
                         onClick = { onTabSelected(com.example.NavTab.PROGRESS) },
-                        icon = androidx.compose.material.icons.Icons.Default.AutoAwesome,
+                        icon = Icons.Default.BarChart,
                         label = "Progress",
                         testTag = "nav_tab_progress",
+                        pillShape = pillShape,
                         modifier = Modifier.weight(1f)
                     )
                     GlassDockItem(
                         selected = currentTab == com.example.NavTab.SETTINGS,
                         onClick = { onTabSelected(com.example.NavTab.SETTINGS) },
-                        icon = androidx.compose.material.icons.Icons.Default.Settings,
+                        icon = Icons.Default.Settings,
                         label = "Settings",
                         testTag = "nav_tab_settings",
+                        pillShape = pillShape,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -810,70 +647,60 @@ fun GlassDockItem(
     icon: ImageVector,
     label: String,
     testTag: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    pillShape: Shape = RoundedCornerShape(18.dp)
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
 
     val scale by animateFloatAsState(
         targetValue = if (isPressed) 0.94f else 1f,
-        animationSpec = spring(dampingRatio = 0.72f, stiffness = 600f),
+        animationSpec = spring(dampingRatio = 0.78f, stiffness = 650f),
         label = "dock_item_scale"
     )
 
-    val iconScale by animateFloatAsState(
-        targetValue = if (selected) 1.10f else 1f,
-        animationSpec = spring(dampingRatio = 0.68f, stiffness = 550f),
-        label = "dock_icon_scale"
-    )
-
-    val contentAlpha by animateFloatAsState(
-        targetValue = if (selected) 1f else 0.60f,
-        animationSpec = tween(220, easing = FastOutSlowInEasing),
-        label = "dock_alpha"
+    val tint by animateColorAsState(
+        targetValue = if (selected) Color.White else SageTextMuted,
+        animationSpec = tween(180, easing = FastOutSlowInEasing),
+        label = "dock_tint"
     )
 
     Box(
         modifier = modifier
-            .height(56.dp)
+            .height(54.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
             }
-            .clip(RoundedCornerShape(22.dp))
+            .clip(pillShape)
             .clickable(
                 interactionSource = interactionSource,
-                indication = null,
+                indication = LocalIndication.current,
                 onClick = onClick
             )
-            .padding(vertical = 8.dp, horizontal = 4.dp)
+            .padding(vertical = 6.dp, horizontal = 4.dp)
             .testTag(testTag),
         contentAlignment = Alignment.Center
     ) {
-        androidx.compose.foundation.layout.Column(
+        Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = label,
-                tint = if (selected) Color.White else SageTextSecondary,
-                modifier = Modifier
-                    .size(22.dp)
-                    .graphicsLayer {
-                        scaleX = iconScale
-                        scaleY = iconScale
-                    }
+                tint = tint,
+                modifier = Modifier.size(21.dp)
             )
-            androidx.compose.foundation.layout.Spacer(modifier = Modifier.size(3.dp))
+            Spacer(modifier = Modifier.size(3.dp))
             Text(
                 text = label,
-                color = if (selected) Color.White else SageTextSecondary,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                style = MaterialTheme.typography.labelSmall,
+                color = tint,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                 fontSize = 11.sp,
-                modifier = Modifier.graphicsLayer { alpha = contentAlpha }
+                maxLines = 1
             )
         }
     }
 }
-

@@ -24,6 +24,8 @@ import com.example.data.roadmap.DevRoadmapDetail
 import com.example.data.roadmap.DevRoadmapNode
 import com.example.data.roadmap.DevRoadmapSummary
 import com.example.data.roadmap.TopicStatus
+import com.example.data.update.AppUpdateRepository
+import com.example.data.update.AppUpdateUiState
 import com.example.util.NetworkMonitor
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -97,6 +99,12 @@ class SageViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _connectionStatus = MutableStateFlow(ConnectionStatus())
     val connectionStatus: StateFlow<ConnectionStatus> = _connectionStatus.asStateFlow()
+
+    // --- IN-APP UPDATE STATE (FIRESTORE) ---
+    val appUpdateRepository = AppUpdateRepository(preferencesManager = preferencesManager)
+
+    private val _appUpdateState = MutableStateFlow<AppUpdateUiState>(AppUpdateUiState.Idle)
+    val appUpdateState: StateFlow<AppUpdateUiState> = _appUpdateState.asStateFlow()
 
     private val _isGenerating = MutableStateFlow(false)
     val isGenerating: StateFlow<Boolean> = _isGenerating.asStateFlow()
@@ -388,6 +396,8 @@ class SageViewModel(application: Application) : AndroidViewModel(application) {
     private val _attachmentActionError = MutableStateFlow<String?>(null)
     val attachmentActionError: StateFlow<String?> = _attachmentActionError.asStateFlow()
 
+    val attachmentErrors: StateFlow<Map<String, String>> = studyAttachmentRepository.attachmentErrors
+
     fun clearAttachmentError() {
         _attachmentActionError.value = null
     }
@@ -396,12 +406,45 @@ class SageViewModel(application: Application) : AndroidViewModel(application) {
         val topic = _activeTopic.value ?: return
         if (uris.isEmpty()) return
 
+        _attachmentActionError.value = null
         val uid = authRepository.currentUser?.uid ?: "local_user"
         val attachmentContext = com.example.data.attachments.AttachmentContext(
             contextType = com.example.data.attachments.AttachmentContextType.CHAT_CONVERSATION,
             contextId = topic.id.toString(),
             ownerUid = uid
         )
+
+        viewModelScope.launch {
+            for (uri in uris) {
+                val result = studyAttachmentRepository.addAttachmentFromUri(
+                    attachmentContext = attachmentContext,
+                    uri = uri
+                )
+                if (result is GeminiResult.Error) {
+                    _attachmentActionError.value = result.message
+                }
+            }
+        }
+    }
+
+    fun addLibraryAttachments(uris: List<android.net.Uri>) {
+        if (uris.isEmpty()) return
+        _attachmentActionError.value = null
+        val uid = authRepository.currentUser?.uid ?: "local_user"
+        val activeTopicId = _activeTopic.value?.id?.toString()
+        val attachmentContext = if (activeTopicId != null) {
+            com.example.data.attachments.AttachmentContext(
+                contextType = com.example.data.attachments.AttachmentContextType.CHAT_CONVERSATION,
+                contextId = activeTopicId,
+                ownerUid = uid
+            )
+        } else {
+            com.example.data.attachments.AttachmentContext(
+                contextType = com.example.data.attachments.AttachmentContextType.ACADEMIC_TOPIC,
+                contextId = "study_library",
+                ownerUid = uid
+            )
+        }
 
         viewModelScope.launch {
             for (uri in uris) {
@@ -441,6 +484,7 @@ class SageViewModel(application: Application) : AndroidViewModel(application) {
         uris: List<android.net.Uri>
     ) {
         if (uris.isEmpty()) return
+        _attachmentActionError.value = null
         val uid = authRepository.currentUser?.uid ?: "local_user"
         val attachmentContext = com.example.data.attachments.AttachmentContext(
             contextType = contextType,
@@ -474,6 +518,7 @@ class SageViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun retryAttachment(attachmentId: String) {
+        _attachmentActionError.value = null
         viewModelScope.launch {
             val result = studyAttachmentRepository.retryAttachmentUpload(attachmentId)
             if (result is GeminiResult.Error) {
@@ -588,6 +633,34 @@ class SageViewModel(application: Application) : AndroidViewModel(application) {
             loadTodayMission()
         }
         testAiConnection()
+        checkForAppUpdate(isManual = false)
+    }
+
+    fun checkForAppUpdate(isManual: Boolean = true) {
+        viewModelScope.launch {
+            if (isManual) {
+                _appUpdateState.value = AppUpdateUiState.Checking
+            }
+            val result = appUpdateRepository.checkForUpdate(isManual = isManual)
+            _appUpdateState.value = result
+        }
+    }
+
+    fun dismissOptionalUpdate() {
+        val current = _appUpdateState.value
+        if (current is AppUpdateUiState.OptionalUpdateAvailable) {
+            appUpdateRepository.dismissOptionalUpdate(current.release.latestVersionCode)
+            _appUpdateState.value = current.copy(isDialogVisible = false)
+        }
+    }
+
+    fun reopenOptionalUpdateDialog() {
+        val current = _appUpdateState.value
+        if (current is AppUpdateUiState.OptionalUpdateAvailable) {
+            _appUpdateState.value = current.copy(isDialogVisible = true)
+        } else if (current !is AppUpdateUiState.MandatoryUpdateRequired) {
+            checkForAppUpdate(isManual = true)
+        }
     }
 
     fun loadTodayMission() {
@@ -1102,6 +1175,16 @@ Known Weak Topics: ${if (weakConcepts.isEmpty()) "None" else weakConcepts.take(3
         }
     }
 
+    private fun getSyncedAttachmentIds(): List<String> {
+        return activeConversationAttachments.value
+            .filter {
+                !it.isDeleted &&
+                    (it.uploadStatus == "ATTACHED" || it.processingStatus == "COMPLETED") &&
+                    it.syncStatus == "SYNCED"
+            }
+            .map { it.attachmentId }
+    }
+
     fun sendMessage(text: String) {
         val topic = _activeTopic.value ?: return
         if (text.isBlank() || _isGenerating.value) return
@@ -1127,9 +1210,10 @@ Known Weak Topics: ${if (weakConcepts.isEmpty()) "None" else weakConcepts.take(3
                     )
                 }
 
-                val activeAttIds = activeConversationAttachments.value
-                    .filter { !it.isDeleted && (it.uploadStatus == "ATTACHED" || it.processingStatus == "COMPLETED") }
-                    .map { it.attachmentId }
+                val activeAttIds = getSyncedAttachmentIds()
+                val attachmentContext = studyAttachmentRepository.buildAttachmentGroundingContext(
+                    activeConversationAttachments.value
+                )
                 val idToken = authRepository.getIdToken()
 
                 repository.sendMessage(
@@ -1138,7 +1222,8 @@ Known Weak Topics: ${if (weakConcepts.isEmpty()) "None" else weakConcepts.take(3
                     currentMode = _currentMode.value,
                     curriculumContext = roadmapOverview,
                     attachmentIds = activeAttIds,
-                    idToken = idToken
+                    idToken = idToken,
+                    attachmentContext = attachmentContext
                 )
                 refreshRoadmapPercentages()
             } finally {
@@ -1156,9 +1241,10 @@ Known Weak Topics: ${if (weakConcepts.isEmpty()) "None" else weakConcepts.take(3
             try {
                 val roadmapOverview = buildCurriculumContextOverview(topic)
 
-                val activeAttIds = activeConversationAttachments.value
-                    .filter { !it.isDeleted && (it.uploadStatus == "ATTACHED" || it.processingStatus == "COMPLETED") }
-                    .map { it.attachmentId }
+                val activeAttIds = getSyncedAttachmentIds()
+                val attachmentContext = studyAttachmentRepository.buildAttachmentGroundingContext(
+                    activeConversationAttachments.value
+                )
                 val idToken = authRepository.getIdToken()
 
                 repository.editAndResendMessage(
@@ -1168,7 +1254,8 @@ Known Weak Topics: ${if (weakConcepts.isEmpty()) "None" else weakConcepts.take(3
                     currentMode = _currentMode.value,
                     curriculumContext = roadmapOverview,
                     attachmentIds = activeAttIds,
-                    idToken = idToken
+                    idToken = idToken,
+                    attachmentContext = attachmentContext
                 )
                 refreshRoadmapPercentages()
             } finally {
@@ -1186,9 +1273,10 @@ Known Weak Topics: ${if (weakConcepts.isEmpty()) "None" else weakConcepts.take(3
             try {
                 val roadmapOverview = buildCurriculumContextOverview(topic)
 
-                val activeAttIds = activeConversationAttachments.value
-                    .filter { !it.isDeleted && (it.uploadStatus == "ATTACHED" || it.processingStatus == "COMPLETED") }
-                    .map { it.attachmentId }
+                val activeAttIds = getSyncedAttachmentIds()
+                val attachmentContext = studyAttachmentRepository.buildAttachmentGroundingContext(
+                    activeConversationAttachments.value
+                )
                 val idToken = authRepository.getIdToken()
 
                 repository.retryAiResponse(
@@ -1197,7 +1285,8 @@ Known Weak Topics: ${if (weakConcepts.isEmpty()) "None" else weakConcepts.take(3
                     currentMode = _currentMode.value,
                     curriculumContext = roadmapOverview,
                     attachmentIds = activeAttIds,
-                    idToken = idToken
+                    idToken = idToken,
+                    attachmentContext = attachmentContext
                 )
                 refreshRoadmapPercentages()
             } finally {
@@ -1213,10 +1302,21 @@ Known Weak Topics: ${if (weakConcepts.isEmpty()) "None" else weakConcepts.take(3
         viewModelScope.launch {
             _isGenerating.value = true
             try {
+                val roadmapOverview = buildCurriculumContextOverview(topic)
+                val activeAttIds = getSyncedAttachmentIds()
+                val attachmentContext = studyAttachmentRepository.buildAttachmentGroundingContext(
+                    activeConversationAttachments.value
+                )
+                val idToken = authRepository.getIdToken()
+
                 repository.retryMessage(
                     topicId = topic.id,
                     failedMessageId = messageId,
-                    currentMode = _currentMode.value
+                    currentMode = _currentMode.value,
+                    curriculumContext = roadmapOverview,
+                    attachmentIds = activeAttIds,
+                    idToken = idToken,
+                    attachmentContext = attachmentContext
                 )
             } finally {
                 _isGenerating.value = false

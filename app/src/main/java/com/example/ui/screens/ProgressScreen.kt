@@ -25,14 +25,17 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Quiz
+import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.Whatshot
+import androidx.compose.material.icons.filled.Work
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -49,6 +52,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -95,10 +99,10 @@ import com.example.ui.theme.SageWarning
 /**
  * Progress tabs: Academics, Careers, and PYQ.
  */
-enum class ProgressTab(val title: String, val icon: String) {
-    ACADEMICS("Academics", "🎓"),
-    CAREERS("Careers", "💼"),
-    PYQ("PYQ", "📚")
+enum class ProgressTab(val title: String, val icon: ImageVector) {
+    ACADEMICS("Academics", Icons.Default.School),
+    CAREERS("Careers", Icons.Default.Work),
+    PYQ("PYQ", Icons.AutoMirrored.Filled.MenuBook)
 }
 
 @Composable
@@ -177,7 +181,12 @@ fun ProgressScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.Center
                             ) {
-                                Text(text = tab.icon, fontSize = 12.sp)
+                                Icon(
+                                    imageVector = tab.icon,
+                                    contentDescription = tab.title,
+                                    tint = if (isSelected) Color.White else SageTextSecondary,
+                                    modifier = Modifier.size(14.dp)
+                                )
                                 Spacer(modifier = Modifier.width(5.dp))
                                 Text(
                                     text = tab.title,

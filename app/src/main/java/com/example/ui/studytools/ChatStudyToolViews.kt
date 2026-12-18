@@ -31,13 +31,27 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Chat
+import androidx.compose.material.icons.automirrored.filled.FactCheck
+import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.filled.AccountTree
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Flip
 import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.Functions
+import androidx.compose.material.icons.filled.HourglassEmpty
+import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.NavigateBefore
 import androidx.compose.material.icons.filled.NavigateNext
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Style
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -101,6 +115,15 @@ import com.example.ui.theme.SageTextPrimary
 import com.example.ui.theme.SageTextSecondary
 import com.example.ui.theme.SageWarning
 
+fun StudyToolType.vectorIcon(): ImageVector = when (this) {
+    StudyToolType.SCAN_AND_SOLVE -> Icons.Default.CameraAlt
+    StudyToolType.GENERATE_NOTES -> Icons.Default.Description
+    StudyToolType.FLASHCARDS -> Icons.Default.Style
+    StudyToolType.MIND_MAP -> Icons.Default.AccountTree
+    StudyToolType.REVISION_SHEET -> Icons.AutoMirrored.Filled.FactCheck
+    StudyToolType.FORMULA_SHEET -> Icons.Default.Functions
+}
+
 /**
  * 1. CHAT ACADEMIC CONTEXT HEADER
  * Displays current course, semester, department, topic, and a prominent "Change Topic" trigger.
@@ -137,9 +160,11 @@ fun ChatAcademicContextHeader(
                         .border(1.dp, SagePrimaryLight.copy(alpha = 0.5f), CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = if (academicContext != null) "📚" else "💬",
-                        fontSize = 15.sp
+                    Icon(
+                        imageVector = if (academicContext != null) Icons.AutoMirrored.Filled.MenuBook else Icons.AutoMirrored.Filled.Chat,
+                        contentDescription = if (academicContext != null) "Academic syllabus" else "General tutor",
+                        tint = SagePrimaryLight,
+                        modifier = Modifier.size(17.dp)
                     )
                 }
 
@@ -291,9 +316,11 @@ private fun ChatStudyToolChip(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center
         ) {
-            Text(
-                text = tool.icon,
-                fontSize = 13.sp
+            Icon(
+                imageVector = tool.vectorIcon(),
+                contentDescription = tool.title,
+                tint = SagePrimaryLight,
+                modifier = Modifier.size(14.dp)
             )
             Spacer(modifier = Modifier.width(6.dp))
             Text(
@@ -337,12 +364,23 @@ fun ChatAttachedImagePreview(
             )
 
             Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "📷 Image Attached for Scan & Solve",
-                    color = SagePrimaryLight,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.CameraAlt,
+                        contentDescription = null,
+                        tint = SagePrimaryLight,
+                        modifier = Modifier.size(13.dp)
+                    )
+                    Text(
+                        text = "Image Attached for Scan & Solve",
+                        color = SagePrimaryLight,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
                 Text(
                     text = "Tap send or type specific question below",
                     color = SageTextSecondary,
@@ -407,18 +445,21 @@ fun ChatStudyResultContainer(
                             .background(SagePrimaryStart.copy(alpha = 0.4f)),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            text = when (state) {
-                                is StudyToolUiState.NotesReady -> "📝"
-                                is StudyToolUiState.FlashcardsReady -> "🗂"
-                                is StudyToolUiState.MindMapReady -> "🧠"
-                                is StudyToolUiState.RevisionReady -> "📄"
-                                is StudyToolUiState.FormulasReady -> "🧮"
-                                is StudyToolUiState.SolutionReady -> "📷"
-                                is StudyToolUiState.Loading -> "⏳"
-                                else -> "✨"
-                            },
-                            fontSize = 13.sp
+                        val headerIcon = when (state) {
+                            is StudyToolUiState.NotesReady -> Icons.Default.Description
+                            is StudyToolUiState.FlashcardsReady -> Icons.Default.Style
+                            is StudyToolUiState.MindMapReady -> Icons.Default.AccountTree
+                            is StudyToolUiState.RevisionReady -> Icons.AutoMirrored.Filled.FactCheck
+                            is StudyToolUiState.FormulasReady -> Icons.Default.Functions
+                            is StudyToolUiState.SolutionReady -> Icons.Default.CameraAlt
+                            is StudyToolUiState.Loading -> Icons.Default.HourglassEmpty
+                            else -> Icons.Default.AutoAwesome
+                        }
+                        Icon(
+                            imageVector = headerIcon,
+                            contentDescription = null,
+                            tint = SagePrimaryLight,
+                            modifier = Modifier.size(14.dp)
                         )
                     }
 
@@ -724,12 +765,23 @@ private fun InChatFlashcardsContent(
 
                 if (!isFlipped && currentCard.hint.isNotBlank()) {
                     Spacer(modifier = Modifier.height(6.dp))
-                    SageInlineRichText(
-                        text = "💡 Hint: ${currentCard.hint}",
-                        color = SageTextMuted,
-                        fontSize = 10.sp,
-                        textAlign = TextAlign.Center
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Lightbulb,
+                            contentDescription = "Hint",
+                            tint = SageGold,
+                            modifier = Modifier.size(12.dp)
+                        )
+                        SageInlineRichText(
+                            text = "Hint: ${currentCard.hint}",
+                            color = SageTextMuted,
+                            fontSize = 10.sp,
+                            textAlign = TextAlign.Center
+                        )
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(6.dp))
@@ -841,8 +893,16 @@ private fun MindMapNodeCard(node: MindMapNode) {
             .padding(10.dp)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(text = "🌿 ", fontSize = 12.sp)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.AccountTree,
+                    contentDescription = null,
+                    tint = SagePrimaryLight,
+                    modifier = Modifier.size(13.dp)
+                )
                 SageInlineRichText(text = node.label, color = SagePrimaryLight, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
             if (node.description.isNotBlank()) {
@@ -876,8 +936,18 @@ private fun InChatRevisionContent(
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(text = "HIGH-YIELD EXAM FACTS", color = SageGold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     revision.keyFacts.forEach { fact ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(text = "⭐", fontSize = 11.sp)
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.Top
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Star,
+                                contentDescription = null,
+                                tint = SageGold,
+                                modifier = Modifier
+                                    .padding(top = 2.dp)
+                                    .size(12.dp)
+                            )
                             SageRichText(text = fact, color = SageTextPrimary, fontSize = 11.sp)
                         }
                     }
@@ -904,8 +974,18 @@ private fun InChatRevisionContent(
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(text = "COMMON PITFALLS & MISCONCEPTIONS", color = SageWarning, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     revision.commonMistakes.forEach { mis ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(text = "⚠️", fontSize = 11.sp)
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.Top
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Warning,
+                                contentDescription = null,
+                                tint = SageWarning,
+                                modifier = Modifier
+                                    .padding(top = 2.dp)
+                                    .size(12.dp)
+                            )
                             SageRichText(text = mis, color = SageTextSecondary, fontSize = 11.sp)
                         }
                     }
@@ -918,8 +998,18 @@ private fun InChatRevisionContent(
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(text = "LAST-MINUTE REVISION POINTS", color = SageGold, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     revision.lastMinuteRevisionPoints.forEach { pt ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(text = "⚡", fontSize = 11.sp)
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.Top
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Bolt,
+                                contentDescription = null,
+                                tint = SageGold,
+                                modifier = Modifier
+                                    .padding(top = 2.dp)
+                                    .size(12.dp)
+                            )
                             SageRichText(text = pt, color = SageTextPrimary, fontSize = 11.sp)
                         }
                     }

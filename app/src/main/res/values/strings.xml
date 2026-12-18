@@ -1,3 +1,17 @@
 <resources>
     <string name="app_name">Sage</string>
+    <string name="update_available_badge">UPDATE AVAILABLE</string>
+    <string name="update_required_badge">REQUIRED UPDATE</string>
+    <string name="update_available_title">New Version Available</string>
+    <string name="update_required_title">Update Required to Continue</string>
+    <string name="update_available_subtitle">A newer version of Sage is ready with improvements and fixes.</string>
+    <string name="update_required_subtitle">This version of Sage is no longer supported. Please update to keep learning smoothly.</string>
+    <string name="update_whats_new">What\'s New</string>
+    <string name="update_action_now">Update Now</string>
+    <string name="update_action_later">Later</string>
+    <string name="update_action_copy_link">Copy Download Link</string>
+    <string name="update_link_copied">Download link copied to clipboard.</string>
+    <string name="settings_app_updates_section">APP UPDATES</string>
+    <string name="settings_check_for_updates">Check for Updates</string>
+    <string name="settings_up_to_date">You\'re on the latest version</string>
 </resources>

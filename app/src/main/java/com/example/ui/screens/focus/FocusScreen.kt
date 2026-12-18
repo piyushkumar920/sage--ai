@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.Functions
 import androidx.compose.material.icons.filled.HelpOutline
 import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.MenuBook
@@ -40,7 +41,9 @@ import androidx.compose.material.icons.filled.Quiz
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.School
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.TaskAlt
+import androidx.compose.material.icons.filled.TrackChanges
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -63,6 +66,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
@@ -134,9 +138,10 @@ fun FocusScreen(
     var showStuckBottomSheet by remember { mutableStateOf(false) }
 
     BackHandler {
-        if (screenState == FocusScreenState.ACTIVE) {
-            // Keep session running/active, just exit full screen or confirm
-            onBack()
+        if (showTopicSelectorDialog) {
+            showTopicSelectorDialog = false
+        } else if (showStuckBottomSheet) {
+            showStuckBottomSheet = false
         } else {
             onBack()
         }
@@ -553,8 +558,15 @@ private fun FocusSetupView(
                 ),
                 elevation = ButtonDefaults.buttonElevation(defaultElevation = 3.dp)
             ) {
+                Icon(
+                    imageVector = Icons.Default.TrackChanges,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "🎯 Start Focus ($plannedMinutes min)",
+                    text = "Start Focus ($plannedMinutes min)",
                     color = Color.White,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold
@@ -840,7 +852,12 @@ private fun ActiveFocusView(
                         ),
                         border = androidx.compose.foundation.BorderStroke(1.dp, SageGold.copy(alpha = 0.5f))
                     ) {
-                        Text(text = "😕", fontSize = 16.sp)
+                        Icon(
+                            imageVector = Icons.Default.HelpOutline,
+                            contentDescription = null,
+                            tint = SageGold,
+                            modifier = Modifier.size(16.dp)
+                        )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = "I'm Stuck",
@@ -1153,7 +1170,7 @@ private fun ImStuckBottomSheetContent(
         }
 
         StuckOptionItem(
-            icon = "💡",
+            icon = Icons.Default.Lightbulb,
             title = "Explain the concept again",
             subtitle = "Breaks down fundamentals with an intuitive analogy",
             onClick = { onActionSelected(StuckAction.EXPLAIN_CONCEPT) },
@@ -1161,7 +1178,7 @@ private fun ImStuckBottomSheetContent(
         )
 
         StuckOptionItem(
-            icon = "🔍",
+            icon = Icons.Default.Search,
             title = "Give me a hint",
             subtitle = "Guides your thinking without revealing the full solution",
             onClick = { onActionSelected(StuckAction.GIVE_HINT) },
@@ -1169,7 +1186,7 @@ private fun ImStuckBottomSheetContent(
         )
 
         StuckOptionItem(
-            icon = "📖",
+            icon = Icons.Default.MenuBook,
             title = "Show a simpler example",
             subtitle = "Walks through a beginner-level example scenario",
             onClick = { onActionSelected(StuckAction.SIMPLER_EXAMPLE) },
@@ -1177,7 +1194,7 @@ private fun ImStuckBottomSheetContent(
         )
 
         StuckOptionItem(
-            icon = "🔢",
+            icon = Icons.Default.Functions,
             title = "Solve step-by-step",
             subtitle = "Step-by-step mathematical & conceptual derivation",
             onClick = { onActionSelected(StuckAction.SOLVE_STEP_BY_STEP) },
@@ -1185,7 +1202,7 @@ private fun ImStuckBottomSheetContent(
         )
 
         StuckOptionItem(
-            icon = "📸",
+            icon = Icons.Default.CameraAlt,
             title = "Scan my question",
             subtitle = "Use camera to scan your paper problem with Scan & Solve",
             onClick = { onActionSelected(StuckAction.SCAN_QUESTION) },
@@ -1198,7 +1215,7 @@ private fun ImStuckBottomSheetContent(
 
 @Composable
 private fun StuckOptionItem(
-    icon: String,
+    icon: ImageVector,
     title: String,
     subtitle: String,
     onClick: () -> Unit,
@@ -1218,7 +1235,12 @@ private fun StuckOptionItem(
                 .padding(14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(text = icon, fontSize = 20.sp)
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = SagePrimaryLight,
+                modifier = Modifier.size(20.dp)
+            )
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(

@@ -2,6 +2,7 @@ package com.example
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
@@ -36,6 +37,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Home
@@ -74,11 +76,13 @@ import com.example.data.roadmap.DevRoadmapDetail
 import com.example.data.roadmap.DevRoadmapNode
 import com.example.data.roadmap.TopicStatus
 import com.example.data.auth.AdminAuthManager
+import com.example.data.update.AppUpdateUiState
 import com.example.ui.SageViewModel
 import com.example.ui.screens.PersonalRoadmapCreateDialog
 import com.example.ui.admin.AdminConsoleScreen
 import com.example.ui.admin.AdminViewModel
 import com.example.ui.components.AmbientGlowBackground
+import com.example.ui.components.AppUpdateDialog
 import com.example.ui.auth.AuthViewModel
 import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.AuthScreenMode
@@ -129,9 +133,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            SageTheme {
-                SageApp()
-            }
+            SageApp()
         }
     }
 }
@@ -144,6 +146,19 @@ fun SageApp(
             androidx.compose.ui.platform.LocalContext.current.applicationContext as android.app.Application
         )
     )
+) {
+    SageTheme {
+        SageAppContent(
+            viewModel = viewModel,
+            authViewModel = authViewModel
+        )
+    }
+}
+
+@Composable
+private fun SageAppContent(
+    viewModel: SageViewModel,
+    authViewModel: AuthViewModel
 ) {
     var currentTab by remember { mutableStateOf(NavTab.HOME) }
     var inChatScreen by remember { mutableStateOf(false) }
@@ -186,6 +201,34 @@ fun SageApp(
     val currentMode by viewModel.currentMode.collectAsState()
     val activeConversationAttachments by viewModel.activeConversationAttachments.collectAsState()
     val allOwnerAttachments by viewModel.allOwnerAttachments.collectAsState()
+    val attachmentActionError by viewModel.attachmentActionError.collectAsState()
+    val attachmentErrors by viewModel.attachmentErrors.collectAsState()
+    val appUpdateState by viewModel.appUpdateState.collectAsState()
+
+    // Root In-App Update Dialog (renders reliably over any active tab or sub-screen)
+    when (val updateState = appUpdateState) {
+        is AppUpdateUiState.MandatoryUpdateRequired -> {
+            AppUpdateDialog(
+                release = updateState.release,
+                currentVersionName = updateState.currentVersionName,
+                currentVersionCode = updateState.currentVersionCode,
+                isMandatory = true,
+                onDismissOptional = {}
+            )
+        }
+        is AppUpdateUiState.OptionalUpdateAvailable -> {
+            if (updateState.isDialogVisible) {
+                AppUpdateDialog(
+                    release = updateState.release,
+                    currentVersionName = updateState.currentVersionName,
+                    currentVersionCode = updateState.currentVersionCode,
+                    isMandatory = false,
+                    onDismissOptional = { viewModel.dismissOptionalUpdate() }
+                )
+            }
+        }
+        else -> Unit
+    }
 
     // Auto-proceed into app when AI connects successfully
     LaunchedEffect(connectionStatus.isSuccess) {
@@ -237,6 +280,10 @@ fun SageApp(
     // First gate: Connection Test Screen
     if (!hasEnteredApp) {
         if (showDiagnosticsFromTest) {
+            BackHandler {
+                showDiagnosticsFromTest = false
+                viewModel.testAiConnection()
+            }
             DiagnosticScreen(
                 isOnline = isOnline,
                 isAiConnected = connectionStatus.isSuccess == true,
@@ -268,6 +315,7 @@ fun SageApp(
 
     // Sub-Screen 0: Dedicated Chat Roadmap Screen
     if (inChatRoadmapScreen) {
+        BackHandler { inChatRoadmapScreen = false }
         ChatRoadmapScreen(
             activeRoadmapDetail = activeRoadmapDetail,
             progressList = activeRoadmapProgress,
@@ -296,18 +344,24 @@ fun SageApp(
 
     // Sub-Screen 0.5: Document Manager Screen
     if (inDocumentManagerScreen) {
+        BackHandler { inDocumentManagerScreen = false }
         DocumentManagerScreen(
             attachments = allOwnerAttachments,
             onBack = { inDocumentManagerScreen = false },
             onRemoveFromContext = { id -> viewModel.removeAttachmentFromChat(id) },
             onDeletePermanently = { id -> viewModel.deleteAttachmentPermanently(id) },
-            onRetry = { id -> viewModel.retryAttachment(id) }
+            onRetry = { id -> viewModel.retryAttachment(id) },
+            onAddFiles = { uris -> viewModel.addLibraryAttachments(uris) },
+            attachmentError = attachmentActionError,
+            attachmentErrors = attachmentErrors,
+            onDismissAttachmentError = { viewModel.clearAttachmentError() }
         )
         return
     }
 
     // Sub-Screen 1: Topic Quiz Screen
     if (takingQuizNode != null) {
+        BackHandler { takingQuizNode = null }
         val quizNode = takingQuizNode!!
         val currentRoadmapTitle = activeRoadmapDetail?.title ?: "Curriculum"
         QuizScreen(
@@ -339,6 +393,7 @@ fun SageApp(
 
     // Sub-Screen 2: Topic Detail Screen
     if (viewingTopicNode != null) {
+        BackHandler { viewingTopicNode = null }
         val topicNode = viewingTopicNode!!
         val progressList = activeRoadmapProgress
         val currentStatusStr = progressList.find { it.nodeId == topicNode.id }?.status ?: "NOT_STARTED"
@@ -361,6 +416,9 @@ fun SageApp(
             status = status,
             onBack = { viewingTopicNode = null },
             topicAttachments = currentTopicAttachments,
+            attachmentError = attachmentActionError,
+            attachmentErrors = attachmentErrors,
+            onDismissAttachmentError = { viewModel.clearAttachmentError() },
             onAddAttachments = { uris ->
                 viewModel.addTopicAttachments(
                     contextType = com.example.data.attachments.AttachmentContextType.ROADMAP_TOPIC,
@@ -491,6 +549,7 @@ fun SageApp(
 
     // Sub-Screen 2.5: Personal Roadmap Studio / Review Screen (Phase 2)
     if (reviewingDraftDetail != null) {
+        BackHandler { reviewingDraftDetail = null }
         PersonalRoadmapReviewScreen(
             roadmapDetail = reviewingDraftDetail!!,
             isProcessing = isGeneratingRoadmap,
@@ -533,6 +592,7 @@ fun SageApp(
     if (viewingRoadmapId != null) {
         val roadmapToShow = viewModel.getRoadmapDetail(viewingRoadmapId!!) ?: activeRoadmapDetail
         if (roadmapToShow != null) {
+            BackHandler { viewingRoadmapId = null }
             RoadmapScreen(
                 roadmapDetail = roadmapToShow,
                 progressList = activeRoadmapProgress,
@@ -547,6 +607,7 @@ fun SageApp(
 
     // Sub-Screen 4: Daily Quiz Dashboard
     if (inDailyQuizScreen) {
+        BackHandler { inDailyQuizScreen = false }
         DailyQuizScreen(
             dailyQuiz = todayDailyQuiz,
             history = dailyQuizHistory,
@@ -568,6 +629,10 @@ fun SageApp(
 
     // Sub-Screen 4.5: Authentication Screen (Login, Create Account, Forgot Password)
     if (authScreenMode != null) {
+        BackHandler {
+            authViewModel.clearState()
+            authScreenMode = null
+        }
         AuthScreen(
             authViewModel = authViewModel,
             initialMode = authScreenMode!!,
@@ -581,6 +646,7 @@ fun SageApp(
 
     // Sub-Screen 4.8: Sage Study Tools Screen
     if (inStudyToolsScreen) {
+        BackHandler { inStudyToolsScreen = false }
         StudyToolsScreen(
             viewModel = studyToolsViewModel,
             onBack = { inStudyToolsScreen = false }
@@ -590,6 +656,7 @@ fun SageApp(
 
     // Sub-Screen 4.8.5: Document Intelligence & Syllabus Extraction (Phase 6)
     if (inDocumentReviewScreen) {
+        BackHandler { inDocumentReviewScreen = false }
         com.example.ui.screens.documents.DocumentReviewScreen(
             onExtractSyllabus = { name, mime, base64, text ->
                 viewModel.extractSyllabusDocument(name, mime, base64, text)
@@ -610,6 +677,7 @@ fun SageApp(
 
     // Sub-Screen 4.9: Focus Mode Screen (Distraction-Free Learning Session)
     if (inFocusScreen && !inChatScreen) {
+        BackHandler { inFocusScreen = false }
         val activeTopicId = activeTopic?.id
         FocusScreen(
             focusViewModel = focusViewModel,
@@ -636,6 +704,7 @@ fun SageApp(
 
     // Sub-Screen 5: Chat Screen
     if (inChatScreen) {
+        BackHandler { inChatScreen = false }
         ChatScreen(
             activeTopic = activeTopic,
             messages = messages,
@@ -646,6 +715,9 @@ fun SageApp(
             academicContext = activeAcademicContext,
             studyToolsViewModel = studyToolsViewModel,
             attachments = activeConversationAttachments,
+            attachmentError = attachmentActionError,
+            attachmentErrors = attachmentErrors,
+            onDismissAttachmentError = { viewModel.clearAttachmentError() },
             onAddAttachments = { uris -> viewModel.addChatAttachments(uris) },
             onRemoveAttachment = { attId -> viewModel.removeAttachmentFromChat(attId) },
             onRetryAttachment = { attId -> viewModel.retryAttachment(attId) },
@@ -669,6 +741,9 @@ fun SageApp(
     } else {
         // Main Tab Scaffold with unified AmbientGlowBackground
         AmbientGlowBackground {
+            BackHandler(enabled = currentTab != NavTab.HOME) {
+                currentTab = NavTab.HOME
+            }
             Scaffold(
                 containerColor = Color.Transparent,
                 contentWindowInsets = WindowInsets.navigationBars,
@@ -892,6 +967,7 @@ fun SageApp(
 
                         NavTab.SETTINGS -> {
                             if (inAdminConsoleScreen && AdminAuthManager.isAdmin()) {
+                                BackHandler { inAdminConsoleScreen = false }
                                 val context = androidx.compose.ui.platform.LocalContext.current
                                 val adminViewModel: AdminViewModel = viewModel(
                                     factory = AdminViewModel.Factory(
@@ -906,6 +982,7 @@ fun SageApp(
                                     onBack = { inAdminConsoleScreen = false }
                                 )
                             } else if (inDiagnosticsScreen) {
+                                BackHandler { inDiagnosticsScreen = false }
                                 DiagnosticScreen(
                                     isOnline = isOnline,
                                     isAiConnected = connectionStatus.isSuccess == true,
@@ -936,7 +1013,10 @@ fun SageApp(
                                     backendStatus = if (connectionStatus.isSuccess == true) "Online" else "Checking",
                                     syncStatus = "Active",
                                     lastErrorCode = viewModel.lastErrorMessage,
-                                    onOpenDocumentManager = { inDocumentManagerScreen = true }
+                                    onOpenDocumentManager = { inDocumentManagerScreen = true },
+                                    appUpdateState = appUpdateState,
+                                    onCheckForUpdates = { viewModel.checkForAppUpdate(isManual = true) },
+                                    onOpenAvailableUpdateDialog = { viewModel.reopenOptionalUpdateDialog() }
                                 )
                             }
                         }
@@ -948,6 +1028,7 @@ fun SageApp(
     }
 
     if (showAcademicProfileDialog) {
+        BackHandler { showAcademicProfileDialog = false }
         com.example.ui.components.AcademicProfileDialog(
             currentProfile = academicProfile,
             departments = viewModel.allCurriculumDepartments,
@@ -960,6 +1041,7 @@ fun SageApp(
     }
 
     if (showRoadmapDialog) {
+        BackHandler { showRoadmapDialog = false }
         RoadmapDialog(
             topic = roadmapTopic ?: activeTopic,
             onDismiss = { showRoadmapDialog = false }
@@ -967,6 +1049,7 @@ fun SageApp(
     }
 
     if (showTopicDialog) {
+        BackHandler { showTopicDialog = false }
         CurriculumTopicSelectorDialog(
             curriculumRepository = viewModel.curriculumRepository,
             allTopics = allTopics,
@@ -994,6 +1077,7 @@ fun SageApp(
     }
 
     if (showAiRoadmapDialog) {
+        BackHandler { showAiRoadmapDialog = false }
         PersonalRoadmapCreateDialog(
             isGenerating = isGeneratingRoadmap,
             errorMessage = roadmapGenerationError,
@@ -1013,7 +1097,7 @@ fun SageApp(
 
 /**
  * Floating glass action button for "Ask Sage" with breathing ambient glow,
- * gentle floating animation, and responsive micro-interaction press scaling.
+ * purple gradient surface, and responsive micro-interaction press scaling.
  */
 @Composable
 fun AskSageFloatingButton(

@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -82,6 +83,10 @@ fun DailyQuizScreen(
     onPracticeWeakConcept: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    BackHandler {
+        onBack()
+    }
+
     var selectedOptionIndex by remember { mutableIntStateOf(-1) }
 
     val options = remember(dailyQuiz?.optionsJson) {

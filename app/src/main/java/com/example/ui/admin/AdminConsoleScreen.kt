@@ -1,5 +1,6 @@
 package com.example.ui.admin
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -134,6 +135,20 @@ fun AdminConsoleScreen(
     // Ticket modal state
     val selectedTicket by adminViewModel.selectedTicket.collectAsState()
 
+    BackHandler {
+        if (showRestoreDialog) {
+            if (!isRestoring) adminViewModel.dismissRestoreConfirmDialog()
+        } else if (selectedUserDetails != null) {
+            adminViewModel.closeUserDetails()
+        } else if (selectedTicket != null) {
+            adminViewModel.selectTicket(null)
+        } else if (activeTab == AdminConsoleTab.DIAGNOSTICS) {
+            adminViewModel.selectTab(AdminConsoleTab.USERS)
+        } else {
+            onBack()
+        }
+    }
+
     // Restore confirmation dialog
     if (showRestoreDialog && targetSnapshot != null) {
         AlertDialog(
@@ -210,11 +225,7 @@ fun AdminConsoleScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(SageBackground, Color(0xFF0F0F1E), SageBackground)
-                    )
-                )
+                .background(SageBackground)
                 .padding(paddingValues)
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
@@ -262,6 +273,12 @@ fun AdminConsoleScreen(
                             AdminRecoverySection(
                                 adminViewModel = adminViewModel,
                                 restoreMessage = restoreMessage
+                            )
+                        }
+
+                        AdminConsoleTab.RELEASES -> {
+                            AdminReleaseSection(
+                                adminViewModel = adminViewModel
                             )
                         }
 

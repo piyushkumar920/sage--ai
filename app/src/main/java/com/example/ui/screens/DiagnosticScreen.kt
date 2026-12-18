@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -104,6 +105,10 @@ fun DiagnosticScreen(
         lastError.isBlank() || lastError.equals("None", ignoreCase = true) ->
             "None"
         else -> lastError
+    }
+
+    BackHandler(enabled = onBack != null) {
+        onBack?.invoke()
     }
 
     AmbientGlowBackground(

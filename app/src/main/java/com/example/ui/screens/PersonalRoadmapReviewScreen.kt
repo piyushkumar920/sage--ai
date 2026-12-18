@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -47,6 +48,18 @@ fun PersonalRoadmapReviewScreen(
     var showEditMetaDialog by remember { mutableStateOf(false) }
     var showAddNodeDialog by remember { mutableStateOf(false) }
     var nodeToDelete by remember { mutableStateOf<DevRoadmapNode?>(null) }
+
+    BackHandler {
+        if (showEditMetaDialog) {
+            showEditMetaDialog = false
+        } else if (showAddNodeDialog) {
+            showAddNodeDialog = false
+        } else if (nodeToDelete != null) {
+            nodeToDelete = null
+        } else {
+            onBack()
+        }
+    }
 
     var aiInstruction by remember { mutableStateOf("") }
     var aiFeedbackMessage by remember { mutableStateOf<String?>(null) }

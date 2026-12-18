@@ -85,6 +85,14 @@ service cloud.firestore {
       allow read, write: if isAdmin();
     }
 
+    // Public App Configuration (e.g., appConfig/android_update)
+    // - Read-only public version metadata so both guest and signed-in users receive update prompts
+    // - Writes strictly restricted to Administrator UID
+    match /appConfig/{configId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
     // Default deny: All other paths are strictly forbidden
     match /{document=**} {
       allow read, write: if false;

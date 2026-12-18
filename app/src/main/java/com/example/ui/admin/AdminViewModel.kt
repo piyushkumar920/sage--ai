@@ -10,7 +10,10 @@ import com.example.data.admin.AdminUserDetails
 import com.example.data.admin.AdminUserProfileItem
 import com.example.data.admin.SystemHealthReport
 import com.example.data.auth.AdminAuthManager
+import com.example.data.local.PreferencesManager
 import com.example.data.sync.FirestoreRecoverySnapshot
+import com.example.data.update.AppReleaseConfig
+import com.example.data.update.AppUpdateRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -20,6 +23,7 @@ enum class AdminConsoleTab(val title: String) {
     USERS("Users"),
     TICKETS("Tickets"),
     RECOVERY("Recovery"),
+    RELEASES("Releases"),
     HEALTH("Health"),
     AUDIT("Audit Log"),
     DIAGNOSTICS("Diagnostics")
@@ -121,6 +125,24 @@ class AdminViewModel(
     private val _auditActionFilter = MutableStateFlow("ALL")
     val auditActionFilter: StateFlow<String> = _auditActionFilter.asStateFlow()
 
+    private val appUpdateRepository = AppUpdateRepository(PreferencesManager(application))
+
+    // --- App Releases ---
+    private val _releaseConfig = MutableStateFlow<AppReleaseConfig?>(null)
+    val releaseConfig: StateFlow<AppReleaseConfig?> = _releaseConfig.asStateFlow()
+
+    private val _isLoadingReleaseConfig = MutableStateFlow(false)
+    val isLoadingReleaseConfig: StateFlow<Boolean> = _isLoadingReleaseConfig.asStateFlow()
+
+    private val _isPublishingReleaseConfig = MutableStateFlow(false)
+    val isPublishingReleaseConfig: StateFlow<Boolean> = _isPublishingReleaseConfig.asStateFlow()
+
+    private val _releaseConfigMessage = MutableStateFlow<String?>(null)
+    val releaseConfigMessage: StateFlow<String?> = _releaseConfigMessage.asStateFlow()
+
+    private val _releaseConfigIsError = MutableStateFlow(false)
+    val releaseConfigIsError: StateFlow<Boolean> = _releaseConfigIsError.asStateFlow()
+
     init {
         if (isAdmin) {
             refreshAll()
@@ -138,6 +160,7 @@ class AdminViewModel(
                     selectRecoveryUser(_usersList.value.first())
                 }
             }
+            AdminConsoleTab.RELEASES -> loadReleaseConfig()
             AdminConsoleTab.HEALTH -> runHealthCheck()
             AdminConsoleTab.AUDIT -> loadAuditLogs()
             AdminConsoleTab.DIAGNOSTICS -> {}
@@ -316,6 +339,43 @@ class AdminViewModel(
                 _auditLogs.value = list
             }
             _isLoadingAudit.value = false
+        }
+    }
+
+    // --- App Release Config Methods ---
+
+    fun loadReleaseConfig() {
+        viewModelScope.launch {
+            _isLoadingReleaseConfig.value = true
+            val result = appUpdateRepository.fetchRemoteReleaseConfig()
+            result.onSuccess { cfg ->
+                _releaseConfig.value = cfg
+                if (cfg == null) {
+                    _releaseConfigIsError.value = false
+                    _releaseConfigMessage.value = "No release published yet. Fill out the fields and tap Publish."
+                }
+            }.onFailure { err ->
+                _releaseConfigIsError.value = true
+                _releaseConfigMessage.value = err.message ?: "Failed to load release configuration."
+            }
+            _isLoadingReleaseConfig.value = false
+        }
+    }
+
+    fun publishReleaseConfig(config: AppReleaseConfig) {
+        viewModelScope.launch {
+            _isPublishingReleaseConfig.value = true
+            _releaseConfigMessage.value = null
+            val result = appUpdateRepository.publishReleaseConfig(config)
+            result.onSuccess {
+                _releaseConfig.value = config
+                _releaseConfigIsError.value = false
+                _releaseConfigMessage.value = "Published v${config.latestVersionName} (Build ${config.latestVersionCode}) to Firestore."
+            }.onFailure { err ->
+                _releaseConfigIsError.value = true
+                _releaseConfigMessage.value = err.message ?: "Failed to publish release configuration."
+            }
+            _isPublishingReleaseConfig.value = false
         }
     }
 }

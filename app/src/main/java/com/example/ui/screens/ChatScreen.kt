@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -43,12 +44,13 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.AttachFile
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Map
 import com.example.data.attachments.StudyAttachmentEntity
+import com.example.ui.components.AttachmentErrorBanner
 import com.example.ui.components.ChatAttachmentManagementDialog
 import com.example.ui.components.ChatAttachmentPreviewRow
 import androidx.compose.material3.Button
@@ -95,6 +97,7 @@ import com.example.ui.components.MessageBubble
 import com.example.ui.components.ModeSelector
 import com.example.ui.components.OfflineBanner
 import com.example.ui.components.QuickActionChips
+import com.example.ui.components.SageBrandAvatar
 import com.example.ui.studytools.ChatAcademicContextHeader
 import com.example.ui.studytools.ChatAttachedImagePreview
 import com.example.ui.studytools.ChatStudyActionsToolbar
@@ -134,6 +137,9 @@ fun ChatScreen(
     academicContext: AcademicContext? = null,
     studyToolsViewModel: StudyToolsViewModel? = null,
     attachments: List<StudyAttachmentEntity> = emptyList(),
+    attachmentError: String? = null,
+    attachmentErrors: Map<String, String> = emptyMap(),
+    onDismissAttachmentError: () -> Unit = {},
     onAddAttachments: (List<Uri>) -> Unit = {},
     onRemoveAttachment: (String) -> Unit = {},
     onRetryAttachment: (String) -> Unit = {},
@@ -161,6 +167,16 @@ fun ChatScreen(
 
     val studyToolState by studyToolsViewModel?.uiState?.collectAsState()
         ?: remember { mutableStateOf(StudyToolUiState.Idle) }
+
+    BackHandler(enabled = onNavigateBack != null) {
+        if (showAttachmentDialog) {
+            showAttachmentDialog = false
+        } else if (editingMessageId != null) {
+            editingMessageId = null
+        } else {
+            onNavigateBack?.invoke()
+        }
+    }
 
     // Multi-document picker for Stage 2 Universal Study Attachments
     val documentPickerLauncher = rememberLauncherForActivityResult(
@@ -234,18 +250,29 @@ fun ChatScreen(
                             )
                             if (attachments.isNotEmpty()) {
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = "📎 ${attachments.size} docs",
-                                    color = SageGold,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(4.dp))
                                         .background(SageGold.copy(alpha = 0.15f))
                                         .clickable { showAttachmentDialog = true }
-                                        .padding(horizontal = 4.dp, vertical = 1.dp)
+                                        .padding(horizontal = 5.dp, vertical = 2.dp)
                                         .testTag("chat_attachments_header_pill")
-                                )
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.AttachFile,
+                                        contentDescription = "Attached documents",
+                                        tint = SageGold,
+                                        modifier = Modifier.size(11.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(2.dp))
+                                    Text(
+                                        text = "${attachments.size} docs",
+                                        color = SageGold,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
                             }
                         }
                     }
@@ -273,8 +300,15 @@ fun ChatScreen(
                         ),
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
                     ) {
+                        Icon(
+                            imageVector = Icons.Default.Map,
+                            contentDescription = "Roadmap",
+                            tint = SageGold,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(modifier = Modifier.width(5.dp))
                         Text(
-                            text = "🗺 Roadmap",
+                            text = "Roadmap",
                             color = SageGold,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold
@@ -301,12 +335,21 @@ fun ChatScreen(
                             .padding(horizontal = 9.dp, vertical = 6.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            text = "🔥 ${streakDays}d",
-                            color = SageGold,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Default.LocalFireDepartment,
+                                contentDescription = "Study streak",
+                                tint = SageGold,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Spacer(modifier = Modifier.width(3.dp))
+                            Text(
+                                text = "${streakDays}d",
+                                color = SageGold,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                     }
 
                     // Diagnostics button
@@ -373,38 +416,7 @@ fun ChatScreen(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(64.dp)
-                                    .clip(CircleShape)
-                                    .background(
-                                        Brush.linearGradient(
-                                            listOf(
-                                                SagePrimaryStart,
-                                                SagePrimary,
-                                                SageAccent
-                                            )
-                                        )
-                                    )
-                                    .border(
-                                        1.5.dp,
-                                        Brush.linearGradient(
-                                            listOf(
-                                                Color.White.copy(alpha = 0.5f),
-                                                SageGlowEnd
-                                            )
-                                        ),
-                                        CircleShape
-                                    ),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.AutoAwesome,
-                                    contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(32.dp)
-                                )
-                            }
+                            SageBrandAvatar(size = 64.dp)
 
                             Spacer(modifier = Modifier.height(14.dp))
 
@@ -615,6 +627,13 @@ fun ChatScreen(
                     onActionSelected = { prompt ->
                         onSendMessage(prompt)
                     }
+                )
+
+                // 5.4. Attachment validation/upload error banner
+                AttachmentErrorBanner(
+                    errorMessage = attachmentError,
+                    onDismiss = onDismissAttachmentError,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                 )
 
                 // 5.5. Attached study documents preview row (Stage 2)
@@ -839,7 +858,9 @@ fun ChatScreen(
             },
             onDeletePermanently = { attId ->
                 onDeleteAttachmentPermanently(attId)
-            }
+            },
+            attachmentErrors = attachmentErrors,
+            onRetry = onRetryAttachment
         )
     }
 }

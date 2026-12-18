@@ -96,7 +96,8 @@ class SageRepository(
         currentMode: String,
         curriculumContext: String? = null,
         attachmentIds: List<String> = emptyList(),
-        idToken: String? = null
+        idToken: String? = null,
+        attachmentContext: String? = null
     ): Result<String> = withContext(Dispatchers.IO) {
         val cleanText = userText.trim()
         if (cleanText.isEmpty()) {
@@ -152,12 +153,18 @@ class SageRepository(
         }
 
         // 4. Determine system prompt according to mode and curriculum state
-        val systemPrompt = buildSystemPromptForMode(currentMode, topic, curriculumContext)
+        val systemPrompt = buildSystemPromptForMode(
+            mode = currentMode,
+            topic = topic,
+            extraContext = curriculumContext,
+            hasAttachments = !attachmentContext.isNullOrBlank()
+        )
+        val outgoingHistory = injectAttachmentContextIntoHistory(conversationHistory, attachmentContext)
 
         // 5. Call Gemini API via Backend Proxy
         val startTime = System.currentTimeMillis()
         val result = geminiClient.generateContent(
-            history = conversationHistory,
+            history = outgoingHistory,
             systemPrompt = systemPrompt,
             mode = currentMode,
             conversationId = topicId.toString(),
@@ -211,7 +218,8 @@ class SageRepository(
         currentMode: String,
         curriculumContext: String? = null,
         attachmentIds: List<String> = emptyList(),
-        idToken: String? = null
+        idToken: String? = null,
+        attachmentContext: String? = null
     ): Result<String> = withContext(Dispatchers.IO) {
         val cleanText = newText.trim()
         if (cleanText.isEmpty()) {
@@ -267,12 +275,18 @@ class SageRepository(
         }
 
         // 5. Determine system prompt according to mode and curriculum state
-        val systemPrompt = buildSystemPromptForMode(currentMode, topic, curriculumContext)
+        val systemPrompt = buildSystemPromptForMode(
+            mode = currentMode,
+            topic = topic,
+            extraContext = curriculumContext,
+            hasAttachments = !attachmentContext.isNullOrBlank()
+        )
+        val outgoingHistory = injectAttachmentContextIntoHistory(conversationHistory, attachmentContext)
 
         // 6. Call Gemini API via Backend Proxy
         val startTime = System.currentTimeMillis()
         val result = geminiClient.generateContent(
-            history = conversationHistory,
+            history = outgoingHistory,
             systemPrompt = systemPrompt,
             mode = currentMode,
             conversationId = topicId.toString(),
@@ -325,7 +339,8 @@ class SageRepository(
         currentMode: String,
         curriculumContext: String? = null,
         attachmentIds: List<String> = emptyList(),
-        idToken: String? = null
+        idToken: String? = null,
+        attachmentContext: String? = null
     ): Result<String> = withContext(Dispatchers.IO) {
         val topic = dao.getTopicById(topicId) ?: return@withContext Result.failure(
             IllegalStateException("Topic not found")
@@ -369,12 +384,18 @@ class SageRepository(
         }
 
         // 4. Determine system prompt
-        val systemPrompt = buildSystemPromptForMode(currentMode, topic, curriculumContext)
+        val systemPrompt = buildSystemPromptForMode(
+            mode = currentMode,
+            topic = topic,
+            extraContext = curriculumContext,
+            hasAttachments = !attachmentContext.isNullOrBlank()
+        )
+        val outgoingHistory = injectAttachmentContextIntoHistory(conversationHistory, attachmentContext)
 
         // 5. Call Gemini API
         val startTime = System.currentTimeMillis()
         val result = geminiClient.generateContent(
-            history = conversationHistory,
+            history = outgoingHistory,
             systemPrompt = systemPrompt,
             mode = currentMode,
             conversationId = topicId.toString(),
@@ -423,7 +444,15 @@ class SageRepository(
         }
     }
 
-    suspend fun retryMessage(topicId: Long, failedMessageId: Long, currentMode: String): Result<String> =
+    suspend fun retryMessage(
+        topicId: Long,
+        failedMessageId: Long,
+        currentMode: String,
+        curriculumContext: String? = null,
+        attachmentIds: List<String> = emptyList(),
+        idToken: String? = null,
+        attachmentContext: String? = null
+    ): Result<String> =
         withContext(Dispatchers.IO) {
             val topic = dao.getTopicById(topicId) ?: return@withContext Result.failure(
                 IllegalStateException("Topic not found")
@@ -458,9 +487,22 @@ class SageRepository(
                 )
             }
 
-            val systemPrompt = buildSystemPromptForMode(currentMode, topic)
+            val systemPrompt = buildSystemPromptForMode(
+                mode = currentMode,
+                topic = topic,
+                extraContext = curriculumContext,
+                hasAttachments = !attachmentContext.isNullOrBlank()
+            )
+            val outgoingHistory = injectAttachmentContextIntoHistory(conversationHistory, attachmentContext)
             val startTime = System.currentTimeMillis()
-            val result = geminiClient.generateContent(conversationHistory, systemPrompt, mode = currentMode)
+            val result = geminiClient.generateContent(
+                history = outgoingHistory,
+                systemPrompt = systemPrompt,
+                mode = currentMode,
+                conversationId = topicId.toString(),
+                attachmentIds = attachmentIds,
+                idToken = idToken
+            )
             val latency = System.currentTimeMillis() - startTime
             preferencesManager.lastLatencyMs = latency
 
@@ -498,7 +540,43 @@ class SageRepository(
             }
         }
 
-    private fun buildSystemPromptForMode(mode: String, topic: TopicEntity, extraContext: String? = null): String {
+    /**
+     * Injects extracted attachment content directly onto the outgoing latest user turn
+     * (in memory only, keeping the Room chat message clean) so the model always sees
+     * full file contents even if the backend proxy truncates or overrides systemPrompt.
+     */
+    private fun injectAttachmentContextIntoHistory(
+        history: List<GeminiContent>,
+        attachmentContext: String?
+    ): List<GeminiContent> {
+        if (attachmentContext.isNullOrBlank() || history.isEmpty()) return history
+        val lastUserIdx = history.indexOfLast { it.role == "user" }
+        if (lastUserIdx < 0) return history
+
+        val target = history[lastUserIdx]
+        val originalUserText = target.parts.joinToString("\n") { it.text }.trim()
+        val enrichedText = buildString {
+            appendLine(attachmentContext.trim())
+            appendLine()
+            appendLine("USER MESSAGE:")
+            append(originalUserText)
+        }
+
+        return history.mapIndexed { index, item ->
+            if (index == lastUserIdx) {
+                item.copy(parts = listOf(GeminiPart(text = enrichedText)))
+            } else {
+                item
+            }
+        }
+    }
+
+    private fun buildSystemPromptForMode(
+        mode: String,
+        topic: TopicEntity,
+        extraContext: String? = null,
+        hasAttachments: Boolean = false
+    ): String {
         val basePrompt = GeminiConfig.SYSTEM_PROMPT
         val roadmapContextClause = buildString {
             if (topic.roadmapJson.isNotBlank()) {
@@ -506,6 +584,14 @@ class SageRepository(
             }
             if (!extraContext.isNullOrBlank()) {
                 append("\n\nUSER ROADMAP LEARNING PROGRESS & CONTEXT:\n").append(extraContext)
+            }
+            if (hasAttachments) {
+                append(
+                    "\n\nATTACHED FILE GROUNDING DIRECTIVE:\n" +
+                        "The user has attached study file(s) whose extracted contents are included inside the user's message under === ATTACHED STUDY FILES ===. " +
+                        "Read that extracted file content directly when answering. Quote real facts, headings, or excerpts from it. " +
+                        "If a file says no readable text could be extracted, NEVER guess or fabricate its contents—honestly report that readable text could not be extracted."
+                )
             }
         }
 

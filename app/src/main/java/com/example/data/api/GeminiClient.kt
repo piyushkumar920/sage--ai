@@ -126,6 +126,12 @@ open class GeminiClient(
         preferences: Map<String, Any?>? = null,
         idToken: String? = null
     ): GeminiResult<String> {
+        // If unauthenticated (no token), directly route to chat-based generator to prevent 401
+        if (idToken.isNullOrBlank()) {
+            android.util.Log.i("GeminiClient", "Unauthenticated/guest request: routing roadmap generation to server AI proxy.")
+            return generateRoadmapViaChatFallback(goal, duration, preferences, null)
+        }
+
         return try {
             val api = createApiService()
             val request = com.example.data.studytools.RoadmapGenerationRequest(
@@ -133,7 +139,7 @@ open class GeminiClient(
                 duration = duration,
                 preferences = preferences
             )
-            val authHeader = if (!idToken.isNullOrBlank()) "Bearer $idToken" else null
+            val authHeader = "Bearer $idToken"
             val response = api.generateRoadmap(request, authHeader = authHeader)
             
             if (response.isSuccessful) {
@@ -152,11 +158,98 @@ open class GeminiClient(
                 }
             } else {
                 val errorBody = response.errorBody()?.string()
+                if (response.code() == 401 || response.code() == 404) {
+                    android.util.Log.i("GeminiClient", "Dedicated /api/roadmaps/generate returned ${response.code()}. Gracefully routing to server AI proxy.")
+                    return generateRoadmapViaChatFallback(goal, duration, preferences, null)
+                }
                 android.util.Log.e("GeminiClient", "Roadmap generation failed. Code: ${response.code()}, Body: $errorBody")
                 parseHttpError(response.code(), errorBody)
             }
         } catch (e: Exception) {
+            val msg = e.message ?: ""
+            if (msg.contains("401") || msg.contains("404") || msg.contains("NOT_FOUND") || msg.contains("UNAUTHORIZED")) {
+                android.util.Log.i("GeminiClient", "Route or auth exception. Gracefully routing to server AI proxy.")
+                return generateRoadmapViaChatFallback(goal, duration, preferences, null)
+            }
             handleException(e)
+        }
+    }
+
+    private suspend fun generateRoadmapViaChatFallback(
+        goal: String,
+        duration: String? = null,
+        preferences: Map<String, Any?>? = null,
+        idToken: String? = null
+    ): GeminiResult<String> {
+        val prefDetails = buildString {
+            if (preferences != null) {
+                preferences["difficulty"]?.let { appendLine("- Difficulty: $it") }
+                preferences["dailyHours"]?.let { appendLine("- Daily Study: $it hours/day") }
+                preferences["daysPerWeek"]?.let { appendLine("- Days/Week: $it") }
+                preferences["focusAreas"]?.let { appendLine("- Focus Areas: $it") }
+            }
+        }
+        val durationStr = duration?.ifBlank { "3 months" } ?: "3 months"
+        val prompt = """
+Generate a comprehensive, structured curriculum learning roadmap for the goal: "$goal".
+Target Duration: $durationStr
+$prefDetails
+
+Return ONLY valid JSON matching this exact schema with NO markdown code blocks, NO surrounding text:
+{
+  "id": "personal_${System.currentTimeMillis()}",
+  "title": "Clear Roadmap Title",
+  "description": "2-3 sentence overview of this personalized learning journey, prerequisites, and target outcomes",
+  "icon": "🧭",
+  "difficulty": "Intermediate",
+  "time": "$durationStr",
+  "scheduleTarget": "2 hours / day",
+  "targetCompletion": "$durationStr from today",
+  "categories": ["fundamentals", "core_concepts", "advanced_topics", "capstone_projects"],
+  "nodes": [
+    {
+      "id": "node_1",
+      "title": "Milestone Title",
+      "icon": "📌",
+      "category": "fundamentals",
+      "description": "Thorough explanation of core concepts and practical tasks covered in this step",
+      "difficulty": "Beginner",
+      "resources": [
+        {
+          "title": "Recommended Resource",
+          "url": "https://example.com",
+          "type": "docs",
+          "free": true
+        }
+      ],
+      "children": ["node_2"]
+    }
+  ]
+}
+        """.trimIndent()
+
+        val chatRes = chatViaBackend(
+            history = listOf(GeminiContent("user", listOf(GeminiPart(prompt)))),
+            systemPrompt = "You are Sage AI tutor and expert curriculum architect. You output ONLY valid, strictly parseable JSON without markdown code fences.",
+            mode = "normal",
+            idToken = idToken
+        )
+
+        return when (chatRes) {
+            is GeminiResult.Success -> {
+                var clean = chatRes.data.trim()
+                if (clean.startsWith("```json")) {
+                    clean = clean.removePrefix("```json").trim()
+                }
+                if (clean.startsWith("```")) {
+                    clean = clean.removePrefix("```").trim()
+                }
+                if (clean.endsWith("```")) {
+                    clean = clean.removeSuffix("```").trim()
+                }
+                GeminiResult.Success(clean)
+            }
+            is GeminiResult.Error -> chatRes
         }
     }
 
