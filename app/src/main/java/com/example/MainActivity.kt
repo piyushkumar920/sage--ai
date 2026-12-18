@@ -865,6 +865,10 @@ private fun SageAppContent(
                                 onOpenStudyTools = {
                                     inStudyToolsScreen = true
                                 },
+                                onOpenStudyTool = { toolType ->
+                                    studyToolsViewModel.selectTool(toolType)
+                                    inStudyToolsScreen = true
+                                },
                                 onOpenFocusMode = {
                                     focusViewModel.initializeWithContext(activeAcademicContext)
                                     inFocusScreen = true
